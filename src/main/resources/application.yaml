@@ -4,3 +4,15 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+
+moion:
+  identity:
+    # MOCK은 test·demo 프로필에서만. 운영은 TEST_CHANNEL(이후 실서비스 채널)
+    route: ${MOION_IDENTITY_ROUTE:TEST_CHANNEL}
+    attempt-ttl: 10m
+    # 32자 이상. 같은 DB를 쓰는 동안 바꾸지 않는다
+    di-hash-key: ${MOION_DI_HASH_KEY:}
+    portone:
+      store-id: ${PORTONE_STORE_ID:}
+      channel-key: ${PORTONE_IDENTITY_CHANNEL_KEY:}
+      api-secret: ${PORTONE_API_SECRET:}
