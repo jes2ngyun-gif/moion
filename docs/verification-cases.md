@@ -1,9 +1,9 @@
 # 모이온(MOION) 검산 사례
-최종 갱신: 2026-11-24 (13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
+최종 갱신: 2026-12-09 (13장 실행 근거 추가. 2026-11-24: 13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31 (13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
 
 새 규칙을 내거나 문구·불변식을 고칠 때 아래 사례를 모두 넣어 계산하고, 기대값과 다르면 규칙을 다시 본다. 백엔드 단위·통합 테스트의 기준값으로도 쓴다.
 
-> 모든 값은 구현 전에 계산한 **기대 결과**다. 아직 단위·통합 테스트로 실행하지 않았다. 테스트를 실행하면 해당 사례 옆에 실행 근거(커밋·테스트 이름)를 따로 적는다.
+> 1~12장의 값은 구현 전에 계산한 **기대 결과**다. 아직 단위·통합 테스트로 실행하지 않았다. 테스트를 실행하면 해당 사례 옆에 실행 근거(커밋·테스트 이름)를 따로 적는다. 13장은 표 아래에 실행 근거를 적었다. 계산한 **기대 결과**다. 아직 단위·통합 테스트로 실행하지 않았다. 테스트를 실행하면 해당 사례 옆에 실행 근거(커밋·테스트 이름)를 따로 적는다.
 
 ## 1. 금액 분담 (POL-001)
 
@@ -164,3 +164,19 @@
 | 13-7 | 서로 다른 브라우저 세션에서 같은 사람이 각각 새 인증을 마치고 다른 이메일로 동시에 가입 | 201 한 건, 409 MEMBER_ALREADY_EXISTS 한 건, 해당 DI의 회원 한 명 |
 | 13-8 | TEST_CHANNEL 조회 결과가 VERIFIED이지만 다른 채널 키·다른 제공자·LIVE 채널로 인증됨 | 409 IDENTITY_VERIFICATION_INVALID, 신규 회원 0명 |
 | 13-9 | TEST_CHANNEL 조회 결과에 채널 정보가 없거나 모자라 인증 채널을 특정할 수 없음 | 503 IDENTITY_PROVIDER_UNAVAILABLE, 신규 회원 0명. 시연에서는 여섯 번째 가입을 미확인으로 기록 |
+
+### 13장 실행 근거
+
+MySQL 8.4.13 Testcontainers, 2026-12-09 실행, 전체 테스트 64개 통과. 테스트 클래스는 `src/test/java/com/moion` 아래에 있다.
+
+| # | 결과 | 테스트 |
+|---|---|---|
+| 13-1 | 통과(가입 API 자동 테스트) | `MockSignupDemoTest.createsFiveDemoMembers` |
+| 13-2 | 통과 | `MemberSignupApiTest.rejectsDuplicateDiOrEmail`, `MemberSignupApiTest.rejectsResubmitOfConsumedId` |
+| 13-3 | 미실행. KCP 인증창을 띄울 브라우저 화면 준비 전 | — |
+| 13-4 | 통과 | `IdentityVerificationConfigTest.rejectsMockInProduction`, `IdentityVerificationConfigTest.createsOnlyPortOneForTestChannel`, `PortOneIdentityVerificationProviderTest.mapsProviderFailures`, `MemberSignupApiTest.recoversAfterProviderOutage` |
+| 13-5 | 통과 | ① `MemberSignupConcurrencyTest.newAttemptDuringLookupInvalidatesOldOne`, ② `MemberSignupConcurrencyTest.newAttemptDuringFailedLookupInvalidatesOldOne` |
+| 13-6 | 통과 | `MemberSignupConcurrencyTest.sameAttemptSubmittedTwiceAtOnce` |
+| 13-7 | 통과 | `MemberSignupConcurrencyTest.samePersonFromTwoSessionsAtOnce` |
+| 13-8 | 통과 | 응답 판정 `PortOneIdentityVerificationProviderTest.checksChannelUsedForVerification`, 409일 때 신규 회원 0명 `MemberSignupApiTest.rejectsInvalidVerificationResult` |
+| 13-9 | 통과 | 응답 판정 `PortOneIdentityVerificationProviderTest.checksChannelUsedForVerification`, 503일 때 신규 회원 0명 `MemberSignupApiTest.recoversAfterProviderOutage` |
