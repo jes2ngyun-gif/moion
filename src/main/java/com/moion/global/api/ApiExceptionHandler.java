@@ -1,5 +1,9 @@
 package com.moion.global.api;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
@@ -11,11 +15,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import tools.jackson.core.JacksonException;
-
-import java.time.Clock;
-import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 // 컨트롤러에서 올라온 예외를 공통 오류 JSON으로 바꾼다
 // CSRF 실패는 필터 단계라 여기까지 오지 않는다(CsrfAccessDeniedHandler 담당)
@@ -57,8 +56,8 @@ public class ApiExceptionHandler {
         if (e.getCause() instanceof JacksonException jacksonException) {
             String field = jacksonException.getPathReference();
             List<JacksonException.Reference> path = jacksonException.getPath();
-            if (!path.isEmpty() && path.get(path.size() -1).getPropertyName() != null) {
-
+            if (!path.isEmpty() && path.get(path.size() - 1).getPropertyName() != null) {
+                field = path.get(path.size() - 1).getPropertyName();
             }
             errors.add(new FieldErrorItem(field, "문자열이어야 합니다."));
         }
@@ -66,7 +65,7 @@ public class ApiExceptionHandler {
     }
 
     // Spring MVC가 판정한 클라이언트 오류(예: 지원하지 않는 Content-Type 415)는 그 상태를 그대로 쓴다
-    //    // 그 밖의 예상하지 못한 오류만 500. 원문은 로그에만 남기고 응답에는 넣지 않는다
+    // 그 밖의 예상하지 못한 오류만 500. 원문은 로그에만 남기고 응답에는 넣지 않는다
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception e) {
         if (e instanceof ErrorResponse errorResponse && errorResponse.getStatusCode().is4xxClientError()) {
