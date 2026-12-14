@@ -1,5 +1,5 @@
 # 모이온(MOION) 검산 사례
-최종 갱신: 2026-12-09 (13장 실행 근거 추가. 2026-11-24: 13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
+최종 갱신: 2026-12-14 (13-1·13-3 브라우저 시연 기록 추가. 2026-12-09: 13장 실행 근거 추가. 2026-11-24: 13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
 
 새 규칙을 내거나 문구·불변식을 고칠 때 아래 사례를 모두 넣어 계산하고, 기대값과 다르면 규칙을 다시 본다. 백엔드 단위·통합 테스트의 기준값으로도 쓴다.
 
@@ -167,16 +167,46 @@
 
 ### 13장 실행 근거
 
-MySQL 8.4.13 Testcontainers, 2026-12-09 실행, 전체 테스트 64개 통과. 테스트 클래스는 `src/test/java/com/moion` 아래에 있다.
+MySQL 8.4.13 Testcontainers, 2026-12-09 실행, 전체 테스트 64개 통과. 테스트 클래스는 `src/test/java/com/moion` 아래에 있다. 13-1·13-3의 시연 결과는 표 아래 "13장 시연 기록"에 따로 적었다.
 
 | # | 결과 | 테스트 |
 |---|---|---|
-| 13-1 | 통과(가입 API 자동 테스트) | `MockSignupDemoTest.createsFiveDemoMembers` |
+| 13-1 | 통과(가입 API 자동 테스트). 시연 통과(2026-12-14): 가입 201 5건, DB `MOCK 5 5` | `MockSignupDemoTest.createsFiveDemoMembers`. 시연은 수동 실행 |
 | 13-2 | 통과 | `MemberSignupApiTest.rejectsDuplicateDiOrEmail`, `MemberSignupApiTest.rejectsResubmitOfConsumedId` |
-| 13-3 | 미실행. KCP 인증창을 띄울 브라우저 화면 준비 전 | — |
+| 13-3 | 시연 통과(2026-12-14): KCP 테스트 인증창 완료 후 가입 201, DB `TEST_CHANNEL 1 1`. 테스트 채널 연동 확인이며 실제 명의 확인은 아니다 | 자동 테스트 없음. 시연은 수동 실행(시연 화면 `/demo/signup.html`) |
 | 13-4 | 통과 | `IdentityVerificationConfigTest.rejectsMockInProduction`, `IdentityVerificationConfigTest.createsOnlyPortOneForTestChannel`, `PortOneIdentityVerificationProviderTest.mapsProviderFailures`, `MemberSignupApiTest.recoversAfterProviderOutage` |
 | 13-5 | 통과 | ① `MemberSignupConcurrencyTest.newAttemptDuringLookupInvalidatesOldOne`, ② `MemberSignupConcurrencyTest.newAttemptDuringFailedLookupInvalidatesOldOne` |
 | 13-6 | 통과 | `MemberSignupConcurrencyTest.sameAttemptSubmittedTwiceAtOnce` |
 | 13-7 | 통과 | `MemberSignupConcurrencyTest.samePersonFromTwoSessionsAtOnce` |
 | 13-8 | 통과 | 응답 판정 `PortOneIdentityVerificationProviderTest.checksChannelUsedForVerification`, 409일 때 신규 회원 0명 `MemberSignupApiTest.rejectsInvalidVerificationResult` |
 | 13-9 | 통과 | 응답 판정 `PortOneIdentityVerificationProviderTest.checksChannelUsedForVerification`, 503일 때 신규 회원 0명 `MemberSignupApiTest.recoversAfterProviderOutage` |
+
+### 13장 시연 기록
+
+2026-12-14, `demo` 프로필, 시연 DB `mysql:8.4.13`(포트 3307). 두 단계 모두 같은 DB와 같은 DI 해시 키를 썼다. 기록에는 HTTP 상태, 경로별 회원 수, 필수값 존재 여부, 날짜 형식만 남긴다.
+
+| # | 실행 | 결과 |
+|---|---|---|
+| 13-1 | MOCK 경로. 시연 화면으로 3명, [가입 시연 절차](signup-demo.md) 2단계 curl로 2명 | 가입 201 5건. DB 조회 `MOCK 5 5`(회원 5명, 서로 다른 DI 해시 5개) |
+| 13-2 | 시연에서 실행하지 않음 | 자동 테스트 결과만 있다(위 표) |
+| 13-3 | 같은 DB에서 TEST_CHANNEL로 재기동. 시연 화면에서 KCP 테스트 인증창(testcert) 완료 후 가입 | 가입 201. 서버의 PortOne 단건 조회 통과. DB 조회 `MOCK 5 5` + `TEST_CHANNEL 1 1` |
+
+TEST_CHANNEL 회원 1명의 저장 값 확인(값 원문은 조회하지 않고 존재 여부와 형식만 조회):
+
+| 항목 | 결과 |
+|---|---|
+| 이름 | 있음(NULL·빈 값 0건) |
+| DI 해시 | 있음, 소문자 16진수 64자 형식 일치 |
+| 생년월일 | 있음(NULL 0건), `YYYY-MM-DD` 형식 일치, 미래 날짜 아님 |
+| 이메일 | 있음 |
+| 비밀번호 해시 | `{bcrypt}` 형식 |
+| 회원 상태 | ACTIVE |
+
+MOCK 회원 5명도 같은 조회에서 모든 항목이 같은 결과다.
+
+확인 범위와 관찰:
+
+- 13-3은 테스트 채널 연동 확인이다. KCP 테스트 인증창에는 가짜 이름·번호를 넣었고 테스트 서버가 통과시켰다. 실제 명의 확인 여부는 이 시연으로 판단하지 않는다.
+- 인증창은 팝업이라 사람이 직접 누른 클릭에서만 열린다. 자동화 클릭에서는 팝업이 막혀 시연 화면에 `SDK_ERROR`가 표시됐다. 13-3은 사람이 직접 눌러 진행했다.
+- 시연 전에 PortOne 기본 주소의 오타(`https//`)를 고쳤다. 고치지 않았다면 TEST_CHANNEL 가입은 서버 조회 단계에서 실패했을 것이다(고치기 전 상태로는 실행하지 않았다). 기본값은 `IdentityPropertiesDefaultTest.defaultBaseUrlIsAbsoluteHttpsUri`로 확인한다.
+- 13-4~13-9는 시연 대상이 아니다. 자동 테스트 결과만 있다.
