@@ -8,10 +8,11 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
-// demo 프로필에서만 /demo/** 를 맡는 보안 설정. 기본 설정보다 먼저 적용된다
+// demo 프로필이 켜져 있고 prod 프로필은 꺼져 있을 때만 /demo/** 를 맡는 보안 설정. 기본 설정보다 먼저 적용된다
 // 시연 화면 파일을 읽는 GET만 열고 나머지 메서드는 막는다. /demo/** 밖의 경로는 기본 설정이 그대로 맡는다
+// @Profile({"demo", "!prod"})는 둘 중 하나만 맞아도 등록되므로 쓰지 않는다. 두 조건을 한 식으로 묶는다
 @Configuration
-@Profile("demo")
+@Profile("demo & !prod")
 public class DemoSecurityConfig {
 
     @Bean
