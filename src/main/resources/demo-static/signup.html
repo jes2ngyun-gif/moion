@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>모이온 가입 시연</title>
+    <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<main class="card">
+    <header class="card-header">
+        <h1 class="card-title">모이온 가입 시연</h1>
+        <span id="route-badge" class="route-badge">경로 확인 전</span>
+    </header>
+
+    <ol class="steps">
+        <li id="step-csrf" class="step-badge" data-state="pending">CSRF</li>
+        <li id="step-start" class="step-badge" data-state="pending">인증 요청</li>
+        <li id="step-verify" class="step-badge" data-state="pending">본인인증</li>
+        <li id="step-signup" class="step-badge" data-state="pending">가입</li>
+    </ol>
+
+    <!-- 서버의 400 응답을 보여 주기 위해 브라우저 자체 검증은 끈다 -->
+    <form id="signup-form" novalidate>
+        <div class="field">
+            <label for="email">이메일</label>
+            <input id="email" name="email" type="email" autocomplete="off">
+        </div>
+        <div class="field">
+            <label for="password">비밀번호</label>
+            <input id="password" name="password" type="password" autocomplete="new-password">
+            <p class="hint">15자 이상</p>
+        </div>
+        <p id="verification-id" class="hint">본인인증 요청 ID: 없음</p>
+
+        <div class="actions">
+            <button id="start-button" type="button" class="btn">본인인증 시작</button>
+            <button id="signup-button" type="submit" class="btn">가입하기</button>
+            <button id="reset-button" type="button" class="btn btn-outline">처음부터 다시</button>
+        </div>
+    </form>
+
+    <p id="notice" class="notice" role="status"></p>
+    <pre id="log" class="log" aria-label="응답 로그"></pre>
+</main>
+
+<script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
+<script src="signup.js"></script>
+</body>
+</html>

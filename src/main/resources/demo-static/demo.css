@@ -1,0 +1,213 @@
+/* 시연 화면 공통 스타일. 포인트 색은 보라 하나만 쓴다 */
+:root {
+    --accent: #534AB7;
+    --accent-soft: #EEEDFE;
+    --accent-strong: #3C3489;
+    --danger-soft: #FCEBEB;
+    --danger-strong: #A32D2D;
+    --line: #DDDDE3;
+    --muted: #6B6B76;
+    --muted-soft: #F4F4F6;
+    --text: #1F1F24;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 48px 16px;
+    background: #FFFFFF;
+    color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* 가운데 카드 */
+.card {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.card-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+/* 인증 경로 배지 */
+.route-badge {
+    padding: 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.route-badge[data-state="known"] {
+    border-color: var(--accent);
+    color: var(--accent-strong);
+}
+
+/* 가로 단계 배지 */
+.steps {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+}
+
+.step-badge {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--muted-soft);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: center;
+    /* 단계 이름과 상태를 두 줄로 나눈다. 좁으면 줄바꿈하고 자르지 않는다 */
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+}
+
+.step-badge[data-state="active"] {
+    border-color: var(--accent);
+    background: #FFFFFF;
+    color: var(--accent-strong);
+}
+
+.step-badge[data-state="success"] {
+    border-color: var(--accent-soft);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+}
+
+.step-badge[data-state="failed"] {
+    border-color: var(--danger-soft);
+    background: var(--danger-soft);
+    color: var(--danger-strong);
+}
+
+.step-badge[data-state="skipped"] {
+    background: var(--muted-soft);
+    color: var(--muted);
+}
+
+/* 입력칸 */
+.field {
+    margin-bottom: 14px;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.field input {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+    color: inherit;
+}
+
+.field input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.hint {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* 버튼 */
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.btn {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--accent);
+    color: #FFFFFF;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.btn:focus-visible {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+}
+
+.btn-outline {
+    border-color: var(--line);
+    background: #FFFFFF;
+    color: var(--text);
+}
+
+/* 사용자 안내 문구 */
+.notice {
+    min-height: 21px;
+    margin: 16px 0 0;
+    font-size: 13px;
+}
+
+.notice[data-state="success"] {
+    color: var(--accent-strong);
+}
+
+.notice[data-state="error"] {
+    color: var(--danger-strong);
+}
+
+/* 응답 로그 */
+.log {
+    height: 150px;
+    margin: 12px 0 0;
+    padding: 10px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--muted-soft);
+    color: var(--text);
+    font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 11.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+}

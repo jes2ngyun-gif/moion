@@ -11,7 +11,7 @@ import java.time.Duration;
 @ConfigurationProperties("moion.identity")
 public record IdentityProperties(AuthRoute route, @DefaultValue PortOne portone) {
 
-    public record PortOne(@DefaultValue("https//api.portone.io") String baseUrl,
+    public record PortOne(@DefaultValue("https://api.portone.io") String baseUrl,
                           String storeId,
                           String channelKey,
                           String apiSecret,

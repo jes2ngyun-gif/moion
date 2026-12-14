@@ -80,3 +80,61 @@ export PORTONE_API_SECRET=<API 시크릿>
 | 조회 장애 | 가입 `503 IDENTITY_PROVIDER_UNAVAILABLE`, 회원 5명 유지 | 시각과 HTTP 상태 |
 
 필요한 값이 없을 때 테스트 데이터를 채워 여섯 번째 가입을 성공으로 기록하지 않는다.
+
+## 4. 브라우저 시연
+
+curl 대신 시연 화면에서 같은 흐름을 눈으로 확인한다. 화면은 `demo` 프로필에서만 열린다. `demo` 프로필이 아니면 `/demo/**`는 403이다. PC 브라우저만 지원한다(모바일 리디렉션 제외).
+
+### 4-1. 실행
+
+환경 변수는 이름만 적는다. 값은 문서·코드·화면에 남기지 않는다.
+
+| 환경 변수 | MOCK | TEST_CHANNEL |
+|---|---|---|
+| `SPRING_PROFILES_ACTIVE` (`demo`) | 필요 | 필요 |
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | 필요 | 필요 |
+| `MOION_IDENTITY_ROUTE` | `MOCK` | `TEST_CHANNEL` |
+| `MOION_DI_HASH_KEY` | 필요 | 필요(같은 값) |
+| `PORTONE_STORE_ID`, `PORTONE_IDENTITY_CHANNEL_KEY`, `PORTONE_API_SECRET` | 없음 | 필요 |
+
+1. 1단계의 DB 컨테이너를 띄우고 위 환경 변수를 넣는다.
+2. `./gradlew bootRun`
+3. PC 브라우저에서 `http://localhost:8080/demo/signup.html`을 연다.
+
+### 4-2. MOCK 시연 순서
+
+1. `MOION_IDENTITY_ROUTE=MOCK`으로 실행하고 화면을 연다. CSRF 배지가 `✓ CSRF 200`이 된다.
+2. 본인인증 전에 "가입하기"를 누른다. "본인인증을 먼저 해 주세요"가 보이고 로그에 새 줄이 생기지 않는다.
+3. "본인인증 시작"을 누른다. 경로 배지가 `MOCK`, 인증 요청 배지가 `✓ 인증 요청 201`, 본인인증 배지가 `MOCK 생략`이 된다. 인증창은 뜨지 않는다.
+4. 이메일과 15자 이상 비밀번호를 넣고 "가입하기"를 누른다. 가입 배지가 `✓ 가입 201`, 안내가 "가입 완료"가 된다.
+5. 오류도 확인한다.
+   - 비밀번호를 15자 미만으로 넣으면 `가입 400`, "입력값을 확인해 주세요(password) [INVALID_INPUT]"
+   - 가입에 성공한 창에서 다시 본인인증하고 다른 이메일로 가입하면 `가입 409`, "이미 가입한 사람이에요 [MEMBER_ALREADY_EXISTS]"
+
+같은 브라우저 세션은 다시 인증해도 같은 시연 신원을 받는다. "처음부터 다시"는 화면과 로그만 비우고 세션은 그대로 둔다. 다른 사람으로 가입하려면 새 시크릿 창을 연다. 시연 신원은 A~E 다섯 개가 서버 기동 뒤 새 세션 순서대로 돌아가며 배정된다. 이미 가입한 신원을 다시 받으면 409다.
+
+### 4-3. TEST_CHANNEL(KCP) 시연 순서
+
+1. DB와 `MOION_DI_HASH_KEY`는 그대로 두고 `MOION_IDENTITY_ROUTE=TEST_CHANNEL`과 PortOne 환경 변수 세 개를 넣어 재기동한다.
+2. 새 시크릿 창에서 화면을 연다. "본인인증 시작"을 누르면 경로 배지가 `TEST_CHANNEL`이 되고 KCP 인증창이 뜬다.
+3. 인증창을 닫거나 취소하면 본인인증 배지가 `본인인증 실패`가 되고 로그에 PortOne 오류 code만 남는다. "본인인증 시작"을 다시 누르면 새 요청 ID로 다시 시작한다.
+4. 인증을 마치면 본인인증 배지가 `✓ 본인인증`이 된다. 이메일·비밀번호를 넣고 "가입하기"를 누른다.
+5. 결과는 3단계의 표와 같다. 화면 문구는 아래와 같다.
+
+| 응답 | 화면 문구 | 다음 행동 |
+|---|---|---|
+| `201` | 가입 완료 | 2단계의 DB 조회로 `TEST_CHANNEL 1 1` 확인 |
+| `400 INVALID_INPUT` | 입력값을 확인해 주세요(필드명) | 입력을 고쳐 다시 "가입하기" |
+| `403 CSRF_INVALID` | 보안 토큰이 만료됐어요. 처음부터 다시 해 주세요 | "처음부터 다시" |
+| `409 MEMBER_ALREADY_EXISTS` | 이미 가입한 사람이에요 | 없음 |
+| `409 IDENTITY_VERIFICATION_INVALID` | 본인인증을 다시 해 주세요 | 본인인증 배지가 실패로 바뀐다. "본인인증 시작"부터 다시 |
+| `500 INTERNAL_ERROR` | 서버 오류가 났어요. 잠시 뒤 다시 시도해 주세요 | 서버 로그 확인 |
+| `503 IDENTITY_PROVIDER_UNAVAILABLE` | 본인인증 확인이 잠시 안 돼요. 다시 시도해 주세요 | 다시 "가입하기" |
+
+### 4-4. 화면에서 확인할 것
+
+- 단계 배지 네 개(CSRF / 인증 요청 / 본인인증 / 가입)의 상태와 상태 코드. 배지는 두 줄이다(첫 줄 단계 이름, 둘째 줄 상태 코드나 상태 문구). 이 문서의 `✓ CSRF 200`은 두 줄을 이어 쓴 것이다
+- 경로 배지가 서버 설정과 같은지(`MOCK` 또는 `TEST_CHANNEL`)
+- 로그 한 줄의 형식: `시각 메서드 경로 → 상태 코드 오류코드`. 인증창 결과는 `시각 SDK requestIdentityVerification → 성공` 또는 `실패 code`
+- 오류 안내 끝에 `[오류 code]`가 함께 보이는지
+- 비밀번호, CSRF 토큰 값, 상점 ID, 채널 키, PortOne 응답 원문, 서버 message 원문이 화면과 로그에 없는지. 본인인증 요청 ID는 앞 8자만 보인다
