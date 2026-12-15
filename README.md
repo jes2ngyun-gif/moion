@@ -9,8 +9,8 @@
 | 구분 | 상태 |
 |---|---|
 | 1단계 설계 문서 | 확정: [비즈니스 정책](docs/policy.md) v31, [ERD](docs/erd.md) v0.4(25개 테이블, [DBML](docs/erd.dbml)), [API 명세](docs/api.md) 37개, [개발 컨벤션](docs/convention.md) v0.1 |
-| 구현 | Flyway V1으로 업무 테이블 25개와 DB 제약 생성(PR #2). 본인인증을 거친 회원가입 API 3개(CSRF 토큰 받기·본인인증 시작·회원 가입)와 동일인 중복 가입 방지 구현(이슈 #3). 로그인과 나머지 API는 구현 전 |
-| 검증 | MySQL 8.4.13 Testcontainers에서 전체 테스트 64개 통과(실패·건너뜀 0). 실제 HTTP 요청으로 가입·CSRF·세션 경합·동일인 동시 가입을 확인. [검산 사례](docs/verification-cases.md) 13장은 KCP 테스트 채널 브라우저 시연(13-3)을 빼고 테스트로 확인했고, 나머지 장은 서비스 구현 전 기대 결과 |
+| 구현 | Flyway V1으로 업무 테이블 25개와 DB 제약 생성(PR #2). 본인인증을 거친 회원가입 API 3개(CSRF 토큰 받기·본인인증 시작·회원 가입)와 동일인 중복 가입 방지 구현(이슈 #3). `demo` 프로필에서만 열리는 가입 시연 화면(PR #8, 운영 프로필이 함께 켜지면 차단). 로그인과 나머지 API는 구현 전 |
+| 검증 | MySQL 8.4.13 Testcontainers에서 전체 테스트 79개 통과(실패·건너뜀 0). 실제 HTTP 요청으로 가입·CSRF·세션 경합·동일인 동시 가입, 실제 PortOne 조회 코드(로컬 응답 서버)부터 회원 저장까지 확인. [검산 사례](docs/verification-cases.md) 13장은 자동 테스트로 확인했고, 2026년 12월 14일 같은 시연 DB에서 모의 인증 5명과 NHN KCP 테스트 채널 1명이 가입했다(가입 API 6건 모두 HTTP 201). 테스트 채널에서 인증 결과 조회와 회원 저장을 확인했고, 실제 휴대폰 명의 확인은 검증 범위에서 제외했다. 나머지 장은 서비스 구현 전 기대 결과 |
 
 ## 1단계에서 증명할 것
 
@@ -28,7 +28,7 @@
 | Testcontainers (MySQL) | Spring Boot 관리 버전 | 적용 |
 | MySQL | 8.4.13 | 테스트 적용(Testcontainers) |
 | Spring Security 세션·CSRF | Spring Boot 관리 버전 | 적용 |
-| PortOne V2 (카드 결제, KCP 본인인증 테스트 채널) | V2 | 본인인증 조회 적용(테스트 채널 시연 전), 카드 결제 예정 |
+| PortOne V2 (카드 결제, KCP 본인인증 테스트 채널) | V2 | 본인인증 조회 적용(KCP 테스트 채널 시연 완료, 실연동 전), 카드 결제 예정 |
 
 정확한 의존성은 [build.gradle](build.gradle)을 따릅니다.
 

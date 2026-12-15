@@ -1,5 +1,5 @@
 # 모이온(MOION) 검산 사례
-최종 갱신: 2026-12-14 (13-1·13-3 브라우저 시연 기록 추가. 2026-12-09: 13장 실행 근거 추가. 2026-11-24: 13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
+최종 갱신: 2026-12-14 (13장 자동 테스트 추가 행: 실제 PortOne 조회 코드 통합 테스트, 운영 프로필 시연 화면 차단. 같은 날 13-1·13-3 브라우저 시연 기록 추가. 2026-12-09: 13장 실행 근거 추가. 2026-11-24: 13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
 
 새 규칙을 내거나 문구·불변식을 고칠 때 아래 사례를 모두 넣어 계산하고, 기대값과 다르면 규칙을 다시 본다. 백엔드 단위·통합 테스트의 기준값으로도 쓴다.
 
@@ -167,7 +167,7 @@
 
 ### 13장 실행 근거
 
-MySQL 8.4.13 Testcontainers, 2026-12-09 실행, 전체 테스트 64개 통과. 테스트 클래스는 `src/test/java/com/moion` 아래에 있다. 13-1·13-3의 시연 결과는 표 아래 "13장 시연 기록"에 따로 적었다.
+MySQL 8.4.13 Testcontainers, 2026-12-09 실행, 전체 테스트 64개 통과. 2026-12-14 시연 화면 테스트로 71개, 이어서 실제 PortOne 조회 코드 통합 테스트와 운영 프로필 차단 테스트를 더해 전체 79개 통과(아래 "(추가)" 행). 테스트 클래스는 `src/test/java/com/moion` 아래에 있다. 13-1·13-3의 시연 결과는 표 아래 "13장 시연 기록"에 따로 적었다. 로컬 HTTP 응답 서버를 쓴 자동 테스트는 실제 KCP 시연으로 합산하지 않는다.
 
 | # | 결과 | 테스트 |
 |---|---|---|
@@ -180,6 +180,9 @@ MySQL 8.4.13 Testcontainers, 2026-12-09 실행, 전체 테스트 64개 통과. �
 | 13-7 | 통과 | `MemberSignupConcurrencyTest.samePersonFromTwoSessionsAtOnce` |
 | 13-8 | 통과 | 응답 판정 `PortOneIdentityVerificationProviderTest.checksChannelUsedForVerification`, 409일 때 신규 회원 0명 `MemberSignupApiTest.rejectsInvalidVerificationResult` |
 | 13-9 | 통과 | 응답 판정 `PortOneIdentityVerificationProviderTest.checksChannelUsedForVerification`, 503일 때 신규 회원 0명 `MemberSignupApiTest.recoversAfterProviderOutage` |
+| 13-3 (추가) | 통과(자동, 로컬 HTTP 응답 서버). 가입 API → 실제 PortOne 조회 코드 → MySQL 저장. 시작 때 조회 0회, 가입 때 GET 1회, 요청 ID·storeId 쿼리·인증 헤더 일치. 사용한 요청 ID 재전송은 추가 조회 없이 409, DI 누락은 409·회원 0명 | `PortOneSignupIntegrationTest.verifiesThroughPortOneAndCommitsMember`, `PortOneSignupIntegrationTest.rejectsReusedVerificationWithoutLookup`, `PortOneSignupIntegrationTest.rejectsMissingDi` |
+| 13-4 (추가) | 통과. `demo`와 `prod`가 함께 켜지면 TEST_CHANNEL에서도 시연 화면·스크립트·스타일 403, MOCK은 기동 실패 | `DemoPageBlockedInProdTest.blocksDemoPathWhenProdIsActive`, `IdentityVerificationConfigTest.rejectsMockWithDemoAndProduction` |
+| 13-9 (추가) | 통과(자동, 로컬 HTTP 응답 서버). 채널 키가 빠진 응답이면 503·회원 0명, 정상 응답으로 돌아오면 같은 요청 ID로 다시 제출해 201 | `PortOneSignupIntegrationTest.recoversAfterChannelKeyIsMissing` |
 
 ### 13장 시연 기록
 
