@@ -24,6 +24,19 @@ class IdentityVerificationConfigTest {
     }
 
     @Test
+    @DisplayName("demo와 prod가 함께 켜진 상태에서 MOCK을 고르면 기동에 실패한다")
+    void rejectsMockWithDemoAndProduction() {
+        // demo가 있어도 prod가 함께 있으면 운영 보호 규칙이 먼저다. 프로필 순서를 바꿔도 결과는 같아야 한다
+        for (String profiles : new String[]{"demo,prod", "prod,demo"}) {
+            runner.withPropertyValues("spring.profiles.active=" + profiles, "moion.identity.route=MOCK")
+                    .run(context -> {
+                        assertThat(context).hasFailed();
+                        assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("prod");
+                    });
+        }
+    }
+
+    @Test
     @DisplayName("test·demo 프로필이 아니면 MOCK을 고를 수 없다")
     void rejectsMockWithoutTestOrDemoProfile() {
         runner.withPropertyValues("moion.identity.route=MOCK")

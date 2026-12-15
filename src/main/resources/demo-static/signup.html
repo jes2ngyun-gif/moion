@@ -21,21 +21,23 @@
     </ol>
 
     <!-- 서버의 400 응답을 보여 주기 위해 브라우저 자체 검증은 끈다 -->
-    <form id="signup-form" novalidate>
+    <!-- method="post"와 name 없는 입력: 스크립트가 실행되지 않아도 입력값이 주소(URL)에 붙지 않는다 -->
+    <!-- 입력과 가입 버튼은 처음부터 잠가 두고, 본인인증이 끝난 뒤 스크립트가 연다 -->
+    <form id="signup-form" method="post" novalidate>
         <div class="field">
             <label for="email">이메일</label>
-            <input id="email" name="email" type="email" autocomplete="off">
+            <input id="email" type="email" maxlength="254" autocomplete="off" disabled>
         </div>
         <div class="field">
             <label for="password">비밀번호</label>
-            <input id="password" name="password" type="password" autocomplete="new-password">
-            <p class="hint">15자 이상</p>
+            <input id="password" type="password" autocomplete="new-password" disabled>
+            <p class="hint">NFC 정규화 후 15자 이상, UTF-8 72바이트 이하</p>
         </div>
         <p id="verification-id" class="hint">본인인증 요청 ID: 없음</p>
 
         <div class="actions">
-            <button id="start-button" type="button" class="btn">본인인증 시작</button>
-            <button id="signup-button" type="submit" class="btn">가입하기</button>
+            <button id="start-button" type="button" class="btn" disabled>본인인증 시작</button>
+            <button id="signup-button" type="submit" class="btn" disabled>가입하기</button>
             <button id="reset-button" type="button" class="btn btn-outline">처음부터 다시</button>
         </div>
     </form>
