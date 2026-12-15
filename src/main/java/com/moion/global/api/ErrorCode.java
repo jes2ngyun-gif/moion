@@ -6,12 +6,19 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
     INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
+    // 로그인 실패. 미가입·탈퇴·비밀번호 불일치를 문구 하나로만 알려 준다(어떤 이메일이 가입돼 있는지 추측하지 못하게)
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호를 확인해 주세요."),
+    // 로그인이 필요한 API를 로그인 없이 호출했다(세션 없음·만료 포함)
+    AUTH_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    // 요청자는 확인됐지만 지금 상태에서는 할 수 없는 요청. 예: 로그인한 채로 다시 로그인·가입
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "현재 상태에서는 요청할 수 없습니다."),
     CSRF_INVALID(HttpStatus.FORBIDDEN, "보안 토큰이 없거나 올바르지 않습니다. 다시 시도해 주세요."),
     IDENTITY_VERIFICATION_INVALID(HttpStatus.CONFLICT, "본인인증을 다시 진행해 주세요."),
     MEMBER_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 가입된 회원입니다. 기존 계정으로 로그인해 주세요."),
     IDENTITY_PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "본인인증 결과를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
+    // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다
     private final HttpStatus status;
     private final String message;
 
