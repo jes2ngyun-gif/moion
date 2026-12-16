@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import tools.jackson.core.JacksonException;
 
 // 컨트롤러에서 올라온 예외를 공통 오류 JSON으로 바꾼다
-// CSRF 실패는 필터 단계라 여기까지 오지 않는다(CsrfAccessDeniedHandler 담당)
+// CSRF 실패는 필터 단계라 여기까지 오지 않는다(ApiSecurityErrorHandler 담당)
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
