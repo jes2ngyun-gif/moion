@@ -154,7 +154,7 @@ email, password, identityVerificationId는 필수 JSON 문자열이다. 이메�
 
 ### Request
 
-email·password 필수 문자열.
+email·password는 필수 JSON 문자열이다. 이메일은 최대 254자다. 비밀번호는 가입 때처럼 NFC로 정규화하고 앞뒤 공백을 유지한다.
 
 ```json
 {
@@ -165,7 +165,7 @@ email·password 필수 문자열.
 
 ### Response
 
-**200 OK**. 세션 쿠키는 Set-Cookie로 전달한다.
+**200 OK**. 세션 ID를 교체하고 `Set-Cookie`로 새 `JSESSIONID`를 전달한다. 응답은 `Cache-Control: no-store`다.
 
 ```json
 {
@@ -177,11 +177,13 @@ email·password 필수 문자열.
 
 | HTTP Status | Error Code | 발생 조건 |
 |---|---|---|
-| 401 | `LOGIN_FAILED` | 자격 증명이 맞지 않거나 로그인할 수 없는 계정 |
+| 400 | `INVALID_INPUT` | 필수값 누락, 잘못된 형식·타입, 공백뿐인 입력 |
+| 401 | `LOGIN_FAILED` | 미가입, 로그인 불가 계정, 비밀번호 불일치 또는 정규화 후 UTF-8 72바이트 초과 |
 
 ### 비즈니스 규칙
 
-- 로그인 성공 시 인증 세션을 발행하고 세션 식별자를 갱신한다. 이후 새 CSRF 토큰을 받는다.
+- ACTIVE 회원만 로그인한다. 로그인 실패 응답으로 이메일 등록 여부와 계정 상태를 구분할 수 없다.
+- 성공하면 가입 준비 정보와 이전 CSRF 토큰을 지운다. 다음 쓰기 전에 같은 브라우저에서 `GET /api/auth/csrf`를 다시 호출한다. 세션의 기본 유휴 만료 시간은 30분이다.
 - 직원 권한은 세션에 고정하지 않는다. 권한 회수는 다음 직원 요청부터 반영한다.
 
 <a id="api-1-4"></a>
@@ -200,7 +202,7 @@ email·password 필수 문자열.
 
 ### Response
 
-**200 OK**. 세션이 종료됐음을 알려 준다.
+**200 OK**. 현재 세션을 종료하고 `JSESSIONID` 쿠키를 만료시킨다. 응답은 `Cache-Control: no-store`다.
 
 ```json
 {
@@ -214,7 +216,8 @@ email·password 필수 문자열.
 
 ### 비즈니스 규칙
 
-- 세션을 무효화하고 이전 로그인 쿠키로 보호 자원을 조회하면 401이다. 다음 가입·로그인 POST 전에 비로그인 상태에서 CSRF 토큰을 다시 받는다.
+- 유효한 CSRF가 없으면 `403 CSRF_INVALID`, 토큰은 유효하나 익명이면 `401 AUTH_REQUIRED`다.
+- 이전 로그인 쿠키로 보호 자원을 조회하면 `401 AUTH_REQUIRED`다. 다른 브라우저의 로그인은 유지한다. 다음 가입·로그인 POST 전에 비로그인 상태에서 CSRF 토큰을 다시 받는다.
 
 <a id="api-1-5"></a>
 
