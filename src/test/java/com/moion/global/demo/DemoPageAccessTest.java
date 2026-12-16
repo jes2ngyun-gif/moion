@@ -43,12 +43,17 @@ class DemoPageAccessTest {
     }
 
     @Test
-    @DisplayName("demo 프로필에서도 /demo/** 밖의 경로는 기존 규칙 그대로다: 인증 필요 경로 403, 토큰 없는 POST 403 CSRF_INVALID")
+    @DisplayName("demo 프로필에서도 /demo/** 밖의 경로는 기존 규칙 그대로다: 인증 필요 API 401, 토큰 없는 POST 403 CSRF_INVALID")
     void keepsExistingRulesOutsideDemoPath() {
         BrowserSession browser = new BrowserSession(port);
         browser.fetchCsrf();
 
-        assertThat(browser.get("/api/members/me").status()).isEqualTo(403);
+        // 로그인이 필요한 API를 로그인 없이 부르면 401 AUTH_REQUIRED JSON이다(로그인 구현 전에는 본문 없는 403이었다)
+        // 이 경로의 컨트롤러는 아직 없다. 보안 필터가 컨트롤러보다 먼저 막는지만 본다
+        Result protectedApi = browser.get("/api/members/me");
+        assertThat(protectedApi.status()).isEqualTo(401);
+        assertThat(protectedApi.code()).isEqualTo("AUTH_REQUIRED");
+        // API가 아닌 경로는 그대로 403
         assertThat(browser.get("/access-check.txt").status()).isEqualTo(403);
 
         Result withoutToken = browser.postWithToken("/api/members", "{}", null);
