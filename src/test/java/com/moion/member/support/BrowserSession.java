@@ -20,11 +20,16 @@ public class BrowserSession {
 
     private final String baseUrl;
     private final HttpClient httpClient;
+    // 쿠키 보관함을 필드로 둔다. 테스트가 현재 JSESSIONID 값을 읽어 로그인 전후를 비교한다
+    private final CookieManager cookies = new CookieManager();
     private String csrfToken;
+    // 가장 최근 응답의 Set-Cookie 헤더에서 읽은 결과 두 가지
+    private boolean clearedSessionCookie;
+    private boolean httpOnlySessionCookie;
 
     public BrowserSession(int port) {
         this.baseUrl = "http://localhost:" + port;
-        this.httpClient = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+        this.httpClient = HttpClient.newBuilder().cookieHandler(cookies).build();
     }
 
     public Result fetchCsrf() {
@@ -37,6 +42,38 @@ public class BrowserSession {
 
     public String csrfToken() {
         return csrfToken;
+    }
+
+    // 로그인 요청. 마지막으로 받은 CSRF 토큰을 헤더에 넣는다
+    public Result login(String email, String password) {
+        return postWithToken("/api/auth/login",
+                "{\"email\":" + quote(email) + ",\"password\":" + quote(password) + "}", csrfToken);
+    }
+
+    // 지금 보관 중인(만료되지 않은) 세션 쿠키 값. 없으면 null
+    public String sessionId() {
+        return cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> "JSESSIONID".equals(cookie.getName()) && !cookie.hasExpired())
+                .map(java.net.HttpCookie::getValue)
+                .findFirst().orElse(null);
+    }
+    // 최근 응답의 JSESSIONID 쿠키를 만료시켰는지?
+    public boolean clearedSessionCookie() {
+        return clearedSessionCookie;
+    }
+
+    // 최근 응답의 JSESSIONID 쿠키에 HttpOnly와 SameSite=Lax가 붙었는지??
+    public boolean httpOnlySessionCookie() {
+        return httpOnlySessionCookie;
+    }
+
+    // 이전 쿠키를 별도 브라우저로 재전송한다. 현재 쿠키 저장소는 변경하지 않는다.
+    public Result replay(String path, String sessionId) {
+        // 쿠키 보관함이 없는 새 클라이언트에 예전 세션 ID를 직접 넣어 보낸다(쿠키 값을 복사해 간 상황을 흉내 낸다)
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return send(HttpRequest.newBuilder(URI.create(baseUrl + path))
+                    .header("Cookie", "JSESSIONID=" + sessionId).GET(), client);
+        }
     }
 
     // 본인인증 시작. 성공하면 발급된 요청 ID를 돌려준다
@@ -96,8 +133,20 @@ public class BrowserSession {
     }
 
     private Result send(HttpRequest.Builder builder) {
+        return send(builder, httpClient);
+    }
+
+    private Result send(HttpRequest.Builder builder, HttpClient client) {
         try {
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            // 쿠키 만료는 서버에 따라 Max-Age=0 또는 과거 날짜의 Expires로 표현한다. 두 표현을 모두 인정하고 실제로 만료된 쿠키인지도 확인한다
+            var values = response.headers().allValues("Set-Cookie");
+            clearedSessionCookie = values.stream().anyMatch(value ->
+                    value.startsWith("JSESSIONID=") && value.contains("Path=/")
+            && (value.contains("Max-Age=0") || value.contains("Expires="))
+            && java.net.HttpCookie.parse(value).stream().anyMatch(java.net.HttpCookie::hasExpired));
+            httpOnlySessionCookie = values.stream().anyMatch(value ->
+                    value.startsWith("JSESSIONID=") && value.contains("HttpOnly") && value.contains("SameSite=Lax"));
             JsonNode body = readBody(response.body());
             String cacheControl = response.headers().firstValue("Cache-Control").orElse("");
             return new Result(response.statusCode(), body, cacheControl);
