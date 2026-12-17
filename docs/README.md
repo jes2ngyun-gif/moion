@@ -12,7 +12,7 @@
 | [역할별 권한](permissions.md) | 예약자·참여자·원결제자·매장 직원·운영자별 허용 행위 | [POL-016] 역할과 예약별 권한 | 확정 | 구현 전 |
 | [상태 전이표](state-transitions.md) | 예약·확정 주문서·결제·환불·이의·매장 지급·초대 링크의 상태 변화와 조건 | POL-001~POL-017 | 확정 | 구현 전 |
 | [ERD](erd.md) | 25개 테이블의 관계·컬럼·키·잠금 순서, [전체 도면](erd/moion-erd-v0.4.png), [DBML 원본](erd.dbml), [도면 SVG](erd/moion-erd-v0.4.svg) | v0.4 · 2026-11-23 | 확정 | MySQL 8.4.13 DDL·제약 검증 완료(PR #2), 동시성 검증 전 |
-| [API 명세](api.md) | 공통 계약(응답 형식·세션·CSRF·공통 오류)과 API 37개 목록 | 1단계 · 2026-11-23 | 확정 | 회원·세션 1-0~1-5 구현·테스트 완료(이슈 #3·#11·#13), 나머지 31개 구현 전 |
+| [API 명세](api.md) | 공통 계약(응답 형식·세션·CSRF·공통 오류)과 API 37개 목록 | 1단계 · 2026-11-23 | 확정 | 첫 배포 24개 중 회원·세션 1-0~1-5 구현·테스트 완료(이슈 #3·#11·#13), 18개 구현 전. 13개는 다음 배포 |
 | [개발 컨벤션](convention.md) | 코드 책임, 예약별 권한, 결제 반영, 트랜잭션, 재시도·복구, 동시성 테스트, PR 기준 | v0.1 · 2026-11-23 | 확정 | 구현 전 |
 | [검산 사례](verification-cases.md) | 금액·시각·정원·재배포 복구·알림 건수·권한·본인인증·세션·내 정보의 기대 결과 | 정책 v31 | 확정(기대 결과) | 13~15장 테스트 확인, 13-1·13-3 시연 완료(2026-12-14), 나머지 실행 전 |
 | [가입 시연 절차](signup-demo.md) | 모의 인증 5명 + KCP 테스트 채널 1명 가입 시연, 시연 화면 사용법과 오류별 복구 | [POL-004] 본인인증 기반 1인 1계정 | 확정 | 2026-12-14 시연 완료 |
@@ -23,15 +23,17 @@
 
 공통 계약은 [API 명세](api.md)에 한 번만 두고, 기능별 상세는 아래 문서에 둔다. [API 목록](api.md#api-목록)의 각 행에서 해당 API 상세로 바로 이동한다.
 
-| 묶음 | 상세 문서 | API 수 |
-|---|---|---|
-| 1. 회원과 세션 | [api/member-session.md](api/member-session.md) | 6 |
-| 2. 모임과 초대 | [api/gathering-invite.md](api/gathering-invite.md) | 11 |
-| 3. 장바구니와 금액 확인 | [api/cart-confirmation.md](api/cart-confirmation.md) | 5 |
-| 4. 매장 수락 요청과 직원 응답 | [api/store-request.md](api/store-request.md) | 5 |
-| 5. 결제·예약 결과·환불 | [api/payment-refund.md](api/payment-refund.md) | 5 |
-| 6. 손님 알림함 | [api/notification.md](api/notification.md) | 2 |
-| 7. 운영 조회와 직원 권한 | [api/admin.md](api/admin.md) | 3 |
+| 묶음 | 상세 문서 | API 수 | 첫 배포 |
+|---|---|---|---|
+| 1. 회원과 세션 | [api/member-session.md](api/member-session.md) | 6 | 6 |
+| 2. 모임과 초대 | [api/gathering-invite.md](api/gathering-invite.md) | 11 | 5 |
+| 3. 장바구니와 금액 확인 | [api/cart-confirmation.md](api/cart-confirmation.md) | 5 | 4 |
+| 4. 매장 수락 요청과 직원 응답 | [api/store-request.md](api/store-request.md) | 5 | 4 |
+| 5. 결제·예약 결과·환불 | [api/payment-refund.md](api/payment-refund.md) | 5 | 4 |
+| 6. 손님 알림함 | [api/notification.md](api/notification.md) | 2 | 1 |
+| 7. 운영 조회와 직원 권한 | [api/admin.md](api/admin.md) | 3 | 0 |
+
+첫 배포에서 구현하는 API 번호와 다음 배포로 미룬 API는 [API 명세의 첫 배포 범위](api.md#첫-배포-범위)에 있다.
 
 ## 읽는 순서
 
@@ -47,7 +49,7 @@
 
 - 정책: [[POL-002] 매장 수락 절차와 결제 제한 시간](policy.md#pol-002), [[POL-017] 필수 알림과 기한](policy.md#pol-017)
 - 테이블: [ERD](erd.md)의 refund·business_event·notification
-- API: [미완료 환불 조회](api/admin.md#api-7-1), [첫 배포에서 이어서 검증할 사례](api.md#첫-배포에서-이어서-검증할-사례-기대-결과)
+- API: [미완료 환불 조회](api/admin.md#api-7-1)(다음 배포. 첫 배포는 서버 내부 대조로 복구), [첫 배포에서 이어서 검증할 사례](api.md#첫-배포에서-이어서-검증할-사례-기대-결과)
 - 기대 결과: [검산 사례 9. 재배포 복구](verification-cases.md#9-재배포-복구)
 
 ## 작성·갱신 원칙
