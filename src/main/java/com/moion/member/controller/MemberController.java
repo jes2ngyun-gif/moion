@@ -1,8 +1,7 @@
 package com.moion.member.controller;
 
 import com.moion.global.api.ApiResponse;
-import com.moion.global.api.BusinessException;
-import com.moion.global.api.ErrorCode;
+import com.moion.global.security.CurrentMemberId;
 import com.moion.member.dto.MyInfoResponse;
 import com.moion.member.dto.SignupRequest;
 import com.moion.member.dto.SignupResponse;
@@ -42,21 +41,9 @@ public class MemberController {
     // 로그인 때 세션에 저장한 principal만 사용한다. 요청자가 조회 대상을 지정할 수 없다.
     @GetMapping("/api/members/me")
     public ResponseEntity<ApiResponse<MyInfoResponse>> me(@AuthenticationPrincipal String principal) {
-        MyInfoResponse data = myInfoService.getMyInfo(currentMemberId(principal));
+        MyInfoResponse data = myInfoService.getMyInfo(CurrentMemberId.parse(principal));
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.ok("내 정보를 조회했습니다.", data));
-    }
-
-    // 로그인 때 저장한 회원 번호 문자열을 양의 Long으로 복원한다.
-    private long currentMemberId(String principal) {
-        if (principal == null || !principal.matches("[1-9][0-9]{0,18}")) {
-            throw new BusinessException(ErrorCode.AUTH_REQUIRED);
-        }
-        try {
-            return Long.parseLong(principal);
-        } catch (NumberFormatException overflow) {
-            throw new BusinessException(ErrorCode.AUTH_REQUIRED);
-        }
     }
 }
