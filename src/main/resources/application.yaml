@@ -16,6 +16,9 @@ moion:
       store-id: ${PORTONE_STORE_ID:}
       channel-key: ${PORTONE_IDENTITY_CHANNEL_KEY:}
       api-secret: ${PORTONE_API_SECRET:}
+  store:
+    # 단일 가상 매장 ID. 1 이상이어야 기동한다. 그 ID의 매장 행은 시연 절차로 미리 만든다
+    id: ${MOION_STORE_ID:1}
 
 # 세션 쿠키 설정
 server:

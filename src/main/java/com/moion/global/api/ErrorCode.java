@@ -16,6 +16,8 @@ public enum ErrorCode {
     IDENTITY_VERIFICATION_INVALID(HttpStatus.CONFLICT, "본인인증을 다시 진행해 주세요."),
     MEMBER_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 가입된 회원입니다. 기존 계정으로 로그인해 주세요."),
     IDENTITY_PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "본인인증 결과를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."),
+    // 입력 형식은 맞지만 예약 가능 기간(오늘부터 30일 뒤까지) 밖의 날짜
+    DATE_OUT_OF_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "오늘부터 30일 뒤까지의 날짜를 선택해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다
