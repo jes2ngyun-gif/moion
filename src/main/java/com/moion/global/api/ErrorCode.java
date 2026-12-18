@@ -18,6 +18,12 @@ public enum ErrorCode {
     IDENTITY_PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "본인인증 결과를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."),
     // 입력 형식은 맞지만 예약 가능 기간(오늘부터 30일 뒤까지) 밖의 날짜
     DATE_OUT_OF_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "오늘부터 30일 뒤까지의 날짜를 선택해 주세요."),
+    // 없는 회차와 다른 매장의 회차를 구분하지 않는다
+    TIME_SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "선택한 회차를 찾을 수 없습니다."),
+    // 본인이 같은 회차의 진행 중 모임에 이미 속해 있다. 응답의 details로 그 모임 ID를 알려 준다
+    DUPLICATE_SLOT_PARTICIPATION(HttpStatus.CONFLICT, "같은 회차에 이미 참여 중인 모임이 있습니다."),
+    // 예약 가능 기간 밖이거나 회차의 마지막 요청 가능 시각이 지났다
+    REQUEST_WINDOW_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "이 회차는 지금 모임을 만들거나 참여할 수 없습니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다

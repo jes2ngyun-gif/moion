@@ -19,6 +19,9 @@ moion:
   store:
     # 단일 가상 매장 ID. 1 이상이어야 기동한다. 그 ID의 매장 행은 시연 절차로 미리 만든다
     id: ${MOION_STORE_ID:1}
+  invite:
+    # 초대 링크 공유 주소의 앞부분. 운영은 https 실제 주소만, http는 localhost·127.0.0.1에서만 허용한다
+    public-base-url: ${MOION_INVITE_PUBLIC_BASE_URL:http://localhost:8080}
 
 # 세션 쿠키 설정
 server:

@@ -34,6 +34,15 @@ public class ApiExceptionHandler {
         return respond(e.getErrorCode(), List.of());
     }
 
+    // 같은 회차 중복 참여만 details에 본인의 기존 모임 ID를 싣는다
+    @ExceptionHandler(DuplicateSlotParticipationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateSlot(DuplicateSlotParticipationException e) {
+        ErrorCode errorCode = ErrorCode.DUPLICATE_SLOT_PARTICIPATION;
+        ApiErrorResponse body = ApiErrorResponse.slotConflict(
+                errorCode, e.getConflictingGatheringId(), OffsetDateTime.now(clock));
+        return ResponseEntity.status(errorCode.getStatus()).body(body);
+    }
+
     @ExceptionHandler(InvalidInputException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidInput(InvalidInputException e) {
         return respond(ErrorCode.INVALID_INPUT, List.of(new FieldErrorItem(e.getField(), e.getReason())));
