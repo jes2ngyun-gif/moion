@@ -24,6 +24,8 @@ public enum ErrorCode {
     DUPLICATE_SLOT_PARTICIPATION(HttpStatus.CONFLICT, "같은 회차에 이미 참여 중인 모임이 있습니다."),
     // 예약 가능 기간 밖이거나 회차의 마지막 요청 가능 시각이 지났다
     REQUEST_WINDOW_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "이 회차는 지금 모임을 만들거나 참여할 수 없습니다."),
+    // 없는 모임, 종료된 모임, 지금 참여 중이 아닌 모임을 구분하지 않는다. 모임이 있는지도 알려 주지 않는다
+    GATHERING_NOT_FOUND(HttpStatus.NOT_FOUND, "모임을 찾을 수 없습니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다
