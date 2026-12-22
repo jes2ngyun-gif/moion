@@ -70,11 +70,11 @@ Query date 필수, 매장 현지 날짜 YYYY-MM-DD. 예: ?date=2026-11-28. 단�
 
 ### 인증
 
-본인인증 완료 회원 · CSRF
+본인인증 완료 회원 · CSRF. CSRF 토큰이 없거나 틀리면 `403 CSRF_INVALID`가 먼저다.
 
 ### Request
 
-timeSlotId 필수 Long. 예약자는 로그인 회원 본인이다.
+timeSlotId 필수 Long. 예약자는 로그인 회원 본인이다. 본문은 `timeSlotId` 한 필드만 받으며 회원 번호를 본문으로 지정할 수 없다.
 
 ```json
 {
@@ -82,9 +82,12 @@ timeSlotId 필수 Long. 예약자는 로그인 회원 본인이다.
 }
 ```
 
+- 값은 양의 JSON 정수여야 한다. `"5"` 같은 문자열 숫자, `5.0` 같은 실수, boolean, 0 이하, Long 범위를 넘는 수를 정수로 바꿔 받지 않는다.
+- 검사 순서는 JSON 객체 여부 → 추가 필드 → 누락·null → 정수·범위·양수다.
+
 ### Response
 
-**201 Created**. 예약자 자신의 참여 1건과 최초 링크 1개를 포함한다.
+**201 Created**. 예약자 자신의 참여 1건과 최초 링크 1개를 포함한다. 응답에 `Cache-Control: no-store`를 적용한다. 아래는 `data` 예시다.
 
 ```json
 {
@@ -104,9 +107,36 @@ timeSlotId 필수 Long. 예약자는 로그인 회원 본인이다.
 
 | HTTP Status | Error Code | 발생 조건 |
 |---|---|---|
-| 404 | `TIME_SLOT_NOT_FOUND` | 회차 없음 |
-| 409 | `DUPLICATE_SLOT_PARTICIPATION` | 본인의 같은 회차 진행 중 모임 존재 |
-| 422 | `REQUEST_WINDOW_CLOSED` | 선택 회차의 요청 가능 기간 또는 최종 마감 경과 |
+| 401 | `AUTH_REQUIRED` | 올바른 CSRF 토큰을 가진 익명 세션, 로그인 뒤 탈퇴 등으로 활성 회원이 아님 |
+| 400 | `INVALID_INPUT` | 아래 입력 오류. errors에 field와 사유 1건 |
+| 404 | `TIME_SLOT_NOT_FOUND` | 회차 없음. 다른 매장의 회차도 같은 응답이다 |
+| 409 | `DUPLICATE_SLOT_PARTICIPATION` | 본인의 같은 회차 진행 중 모임 존재. `details.conflictingGatheringId`에 그 모임 ID |
+| 422 | `REQUEST_WINDOW_CLOSED` | 선택 회차의 요청 가능 기간 또는 최종 마감 경과. errors는 빈 배열 |
+| 500 | `INTERNAL_ERROR` | 설정한 매장이 없음, 매장 영업시간이 잘못됨, 저장 실패. 원인은 서버 로그에만 남긴다 |
+
+입력 오류의 field와 사유다. 손상된 JSON은 공통 입력 오류 처리로 400이다.
+
+| 발생 조건 | field | 사유 |
+|---|---|---|
+| 누락·null | `timeSlotId` | 회차를 선택해 주세요. |
+| 문자열·실수·boolean, 0 이하, Long 범위 초과 | `timeSlotId` | 올바른 회차 번호를 입력해 주세요. |
+| 추가 필드 | 처음 발견한 추가 필드 이름 | 회차 번호 외의 값은 보낼 수 없습니다. |
+| 객체가 아닌 JSON 본문 | `timeSlotId` | 회차 번호 외의 값은 보낼 수 없습니다. |
+
+409 응답 예시다. `details`는 이 오류에만 있고 다른 오류에는 키 자체가 없다.
+
+```json
+{
+  "success": false,
+  "code": "DUPLICATE_SLOT_PARTICIPATION",
+  "message": "같은 회차에 이미 참여 중인 모임이 있습니다.",
+  "errors": [],
+  "timestamp": "2026-12-18T12:00:00+09:00",
+  "details": {
+    "conflictingGatheringId": 10
+  }
+}
+```
 
 ### 비즈니스 규칙
 
@@ -114,6 +144,12 @@ timeSlotId 필수 Long. 예약자는 로그인 회원 본인이다.
 - 중복 생성이 경합해도 회원·회차에 활성 참여 1건만 남는다.
 
 - 성공 응답이 끊기면 내 정보의 `activeGatherings`로 진입한다. 중복이면 `details.conflictingGatheringId`에 본인이 이미 참여 중인 모임 ID를 반환한다.
+- 검사 순서는 활성 회원 → 회차 → 같은 회차 중복 → 요청 가능 기간이다. 중복을 기간보다 먼저 보므로, 생성 응답을 놓친 뒤 마감이 지나 다시 요청해도 422가 아니라 기존 모임 ID를 받는다.
+- 서울 기준 오늘부터 30일 뒤까지의 회차를, 회차별 최종 요청 가능 시각 정각까지 만들 수 있다(2-1의 `lastRequestAt`과 같은 계산). 지금 영업 중인지, 남은 좌석, 최소 인원은 보지 않는다. 개점 전이나 만석 회차에도 만들 수 있고, 매장 수락 요청(4-1) 때 다시 검사한다.
+- 같은 회원의 생성·참여 쓰기는 본인의 회원 행 잠금으로 순서를 정하고, 마지막 방어는 참여의 유일 키(회원·활성 회차)다. 다른 회원은 같은 회차에 각자 모임을 만들 수 있고, 같은 회원도 다른 회차에는 만들 수 있다.
+- 세 건 중 하나라도 저장하지 못하면 전부 롤백한다. 초대 토큰 충돌 같은 다른 저장 실패를 409로 바꾸지 않는다.
+- 초대 토큰은 예측할 수 없는 32바이트를 URL 안전 문자 43자로 만든다. 공유 주소는 서버 설정(`MOION_INVITE_PUBLIC_BASE_URL`)에 `/i/{token}`을 붙여 만들며 요청의 Host를 쓰지 않는다. 설정은 https 주소만 받고(http는 localhost·127.0.0.1만), 운영 프로필에서는 로컬 주소를 거부하며, 잘못된 값이면 서버가 기동하지 않는다. 토큰과 공유 주소는 로그와 오류 응답에 남기지 않는다.
+- 생성으로 주문서 버전(`next_version`), 확보 좌석, 주문서·수락 요청·예약·알림은 바뀌지 않는다.
 
 <a id="api-2-3"></a>
 

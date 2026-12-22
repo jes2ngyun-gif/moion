@@ -1,5 +1,5 @@
 # 모이온(MOION) 검산 사례
-최종 갱신: 2026-12-18 (16장 예약 회차 조회 추가, 7장 실행 근거 연결) / 2026-12-17 (15장 내 정보 조회 추가) / 2026-12-16 (14장 세션 로그인과 로그아웃 추가) / 2026-12-14 (13장 자동 테스트 추가 행: 실제 PortOne 조회 코드 통합 테스트, 운영 프로필 시연 화면 차단. 같은 날 13-1·13-3 브라우저 시연 기록 추가. 2026-12-09: 13장 실행 근거 추가. 2026-11-24: 13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
+최종 갱신: 2026-12-22 (17장 모임 생성 추가) / 2026-12-18 (16장 예약 회차 조회 추가, 7장 실행 근거 연결) / 2026-12-17 (15장 내 정보 조회 추가) / 2026-12-16 (14장 세션 로그인과 로그아웃 추가) / 2026-12-14 (13장 자동 테스트 추가 행: 실제 PortOne 조회 코드 통합 테스트, 운영 프로필 시연 화면 차단. 같은 날 13-1·13-3 브라우저 시연 기록 추가. 2026-12-09: 13장 실행 근거 추가. 2026-11-24: 13-4 수정, 13-5~13-9 추가. 2026-11-23: 1-4·1-5·9-10·11-13·11-14·12-1~12-4·13-1~13-4 추가, 1단계 API 명세 확정안 37개 연결) / 기준: 확정 정책 문서 v31
 
 새 규칙을 내거나 문구·불변식을 고칠 때 아래 사례를 모두 넣어 계산하고, 기대값과 다르면 규칙을 다시 본다. 백엔드 단위·통합 테스트의 기준값으로도 쓴다.
 
@@ -287,3 +287,34 @@ MOCK 회원 5명도 같은 조회에서 모든 항목이 같은 결과다.
 - `RequestWindowTest` 18개와 `TimeSlotQueryServiceTest` 9개, `StorePropertiesTest` 4개는 단위 테스트다. `TimeSlotApiTest` 14개와 `TimeSlotSnapshotTest` 3개는 실제 내장 서버와 MySQL이다.
 - 가입 전 본인인증 조회는 기존 테스트 대역을 썼다. 매장과 회차는 SQL로 준비했고, 테스트 매장 ID는 900001로 고정해 검산 fixture의 매장 1과 분리했다. 16-13·16-14는 같은 테스트 DB의 별도 연결로 순서를 제어했다.
 - 초대 참여(2-5)와 매장 수락 요청(4-1)의 서버 검사, 실제 브라우저 시연은 이번 검증 범위 밖이다.
+
+## 17. 모임 생성 (POL-003, POL-005, POL-016)
+
+영업 11:00~23:00 매장, 서울 시각 기준이다. 마감 계산은 7장·16장과 같다.
+
+| 번호 | 재현 조건 | 기대 결과 | 확인한 테스트 |
+|---|---|---|---|
+| 17-1 | CSRF 토큰 없음·틀린 토큰 / 올바른 토큰의 익명 세션 / 로그인 뒤 탈퇴 | 403 CSRF_INVALID / 401 / 401, 모임 0건 | checksCsrfBeforeLogin, rejectsInactiveMemberFirst |
+| 17-2 | timeSlotId 누락·null / 문자열·실수·boolean·0·-1·Long 초과 / 추가 필드(회원 번호 지정 포함) / 배열·숫자 본문 | 400 INVALID_INPUT, 필드와 사유 1건. 추가 필드는 그 필드 이름 | rejectsInvalidBody |
+| 17-3 | 없는 회차 / 다른 매장의 회차 / 설정 매장 없음 / 영업시간 11:00~11:30 | 같은 404 TIME_SLOT_NOT_FOUND / 500 / 500, 내부 사유 비노출 | hidesOtherStoreSlot, failsWhenStoreIsMissing, distinguishesMissingStoreAndSlot, failsOnInvalidHours |
+| 17-4 | 16:00:00.123456789에 14석 확보된 19시 회차로 생성 | 201, data 6개 필드, no-store. 모임 EDITING·분담안 버전 1·주문서 버전 1, 참여 JOINED·활성 회차 = 선택 회차, 링크 버전 1·VALID. 세 시각 모두 16:00:00.123456 | createsGatheringWithHostAndFirstLink, savesThreeRowsWithOneTimestamp |
+| 17-5 | 생성 뒤 좌석·주문서·수락 요청·예약·알림·업무함 | 확보 14석 그대로, 나머지 건수 변화 없음. 내 정보의 모임 1건 | createsGatheringWithHostAndFirstLink |
+| 17-6 | 당일 19시 회차 09:30(개점 전)·17:00:00·17:00:00.000001 | 201·201·422 REQUEST_WINDOW_CLOSED | allowsUntilDeadlineOfEveningSlot, appliesRequestWindowOnly |
+| 17-7 | 낮 12시 회차 전날 22:00:00·22:00:00.000001·당일 09:30(7-6 계산) | 201·422·422 | usesPreviousNightDeadlineForNoonSlot |
+| 17-8 | 오늘+30일 회차·오늘+31일 회차, 만석(20/20) 회차 | 201·422, 만석도 201이고 확보 20석 그대로 | limitsBookingRange, appliesRequestWindowOnly |
+| 17-9 | 같은 회차에서 다시 생성, 마감(17:00) 뒤 18:00에 다시 생성 | 둘 다 409, details.conflictingGatheringId = 처음 만든 모임. 모임·참여·링크 각 1건 | reportsExistingGathering, reportsExistingGatheringBeforeDeadlineCheck |
+| 17-10 | 같은 회원이 두 세션에서 같은 회차에 동시 생성(5회 반복) | 201 한 번·409 한 번. 성공 ID = 충돌 ID = 내 정보의 모임 ID, 모임·참여·링크 각 1건 | createsOnlyOneForSameMemberAndSlot |
+| 17-11 | 다른 두 회원이 같은 회차에 동시 생성, 같은 회원이 다른 회차에 생성 | 모두 201, 서로 다른 모임 | allowsOtherMembersAndOtherSlots |
+| 17-12 | 다른 회원이 이미 쓴 토큰을 다시 발급하게 한 뒤 생성(링크 INSERT 실패) | 500 INTERNAL_ERROR(409 아님). 새 모임·참여·링크 0건, 기존 링크 유지, 응답과 서버 로그에 토큰 없음. 다시 요청하면 201 | rollsBackAllRowsWhenLinkInsertFails |
+| 17-13 | 유일 키(회원·활성 회차)에서 막힌 뒤 재조회 / 승자가 이미 나감 / 다른 유일 키·잠금 시간 초과 | 본인의 모임 ID로 409 / 한 번만 재시도, 그래도 불명이면 500 / 409로 바꾸지 않음 | resolvesWinnerAfterUniqueKeyConflict, retriesOnceWhenWinnerIsGone, keepsOtherDatabaseFailures, detectsOnlyActiveSlotKey |
+| 17-14 | 공유 주소 설정: https 일반 주소·끝 슬래시 / http 일반 주소·경로·쿼리 / 운영 프로필에서 localhost | 허용·슬래시 제거 / 기동 실패 / 기동 실패 | acceptsBaseUrl, rejectsBaseUrl, rejectsLocalBaseUrlInProd, failsStartupOnInvalidBaseUrl, appliesProdRuleWithOtherProfiles |
+| 17-15 | 토큰 100개 발급, 응답 객체를 문자열로 변환 | 모두 43자 URL 안전 문자·서로 다름, 문자열에 토큰과 주소 없음 | generatesUrlSafeToken, hidesTokenInToString |
+| 17-16 | 일반 오류·입력 오류 응답과 409 응답의 키 | details 키는 409에만 있고 값은 conflictingGatheringId 하나 | omitsDetailsForOtherErrors, writesConflictingGatheringId |
+
+### 17장 실행 근거
+
+2026-12-22 · 이슈 #19 · 테스트 커밋 `33f749e` · MySQL 8.4.13 Testcontainers에서 전체 215개 통과, 실패·건너뜀 0개.
+
+- `InviteLinkTest`, `ActiveSlotConflictDetectorTest`, `ApiErrorResponseTest`, `GatheringCreateServiceTest`는 단위 테스트다. `GatheringCreateApiTest` 7개와 `GatheringCreationConcurrencyTest` 2개, `GatheringCreationRollbackTest` 1개는 실제 내장 서버와 MySQL이다.
+- 가입 전 본인인증 조회는 기존 테스트 대역을 썼다. 매장과 회차는 SQL로 준비했다. 17-12는 토큰 발급만 대역으로 바꿔 실제 유일 키 충돌을 일으켰다. 17-13의 재조회 경로는 회원 행 잠금 때문에 HTTP로는 재현되지 않아 단위 테스트로 확인했다.
+- 모임 상세(2-3)의 링크 복구, 초대 미리보기·참여(2-4·2-5), 매장 수락 요청(4-1)의 영업시간·좌석 검사, 실제 브라우저 시연은 이번 검증 범위 밖이다.
