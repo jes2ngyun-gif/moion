@@ -159,15 +159,15 @@ timeSlotId 필수 Long. 예약자는 로그인 회원 본인이다. 본문은 `t
 
 ### 인증
 
-현재 참여자(예약자 포함)
+현재 참여자(예약자 포함). 조회만 하므로 CSRF 헤더는 필요 없다.
 
 ### Request
 
-Path gatheringId. 본문 없음.
+Path gatheringId. 본문 없음. 1 이상의 Long 범위 정수만 받는다. `0`, `-1`, `+1`, `01`, `1.0`, 문자는 400이다.
 
 ### Response
 
-**200 OK**. menus와 cartItems는 편집 데이터, orderSheet는 현재 시도의 확정 내역이다. 요청·예약 ID는 생성 전 null. 로그인한 참여자에게 유효한 링크만 내려준다. lastInviteVersion은 마지막 발급 버전이며 유효 링크가 없을 때도 조회할 수 있다.
+**200 OK**. menus와 cartItems는 편집 데이터, orderSheet는 현재 시도의 확정 내역이다. 요청·예약 ID는 생성 전 null. 로그인한 참여자에게 유효한 링크만 내려준다. lastInviteVersion은 마지막 발급 버전이며 유효 링크가 없을 때도 조회할 수 있다. 응답에 `Cache-Control: no-store`를 적용한다. 아래는 `data` 예시다.
 
 ```json
 {
@@ -213,7 +213,10 @@ Path gatheringId. 본문 없음.
 
 | HTTP Status | Error Code | 발생 조건 |
 |---|---|---|
-| 404 | `GATHERING_NOT_FOUND` | 없거나 이 상세에 접근할 수 없는 모임 |
+| 401 | `AUTH_REQUIRED` | 세션 없음·만료, 로그인 뒤 탈퇴 등으로 활성 회원이 아님 |
+| 400 | `INVALID_INPUT` | gatheringId 형식 오류. errors에 field `gatheringId`와 사유 1건 |
+| 404 | `GATHERING_NOT_FOUND` | 없거나 이 상세에 접근할 수 없는 모임. 무관한 회원, 나가거나 내보낸 사람, 직원 자격만 있는 사람, 종료된 모임도 같은 응답이다 |
+| 500 | `INTERNAL_ERROR` | 확정된 모임의 유효한 주문서가 한 장이 아님, 다른 매장의 메뉴가 연결됨, 초대 링크 이력이 없음, 매장 영업시간이 잘못됨, DB 조회 실패. 원인은 서버 로그에만 남긴다 |
 
 ### 비즈니스 규칙
 
@@ -259,6 +262,13 @@ Path gatheringId. 본문 없음.
 ```
 
 - 편집 중인 예약자에게만 `blockedMembers`를 제공한다. 첫 예시는 예약자 화면이다. `myJoinedAt`은 본인의 현재 참여 시작 시각이다. 링크 폐기 후에도 `lastInviteVersion`은 마지막 발급 번호를 유지하고 `inviteLink`는 `null`이다.
+- `blockedMembers`는 차단이 없으면 빈 배열이고, 일반 참여자의 응답과 확정 뒤의 응답에는 키 자체가 없다. 나머지 14개 필드는 값이 없어도 키를 남기고 `null` 또는 빈 배열로 보낸다.
+- `payerCount`는 결제하는 계정 수, `visitorCount`는 거기에 동반인을 더한 수다. 분담하지 않는 0몫 동반인도 방문 인원에 넣는다. 확정 뒤에는 두 값 모두 주문서 기준이다.
+- `menus`는 판매 중이고 선주문할 수 있는 메뉴만 담는다(주류 제외). 담아 둔 뒤 판매가 중지된 메뉴는 `menus`에서 빠지지만 `cartItems`의 수량은 남는다.
+- `inviteLink`는 편집 중이고, 마지막에 발급한 링크가 유효하며, 회차의 최종 요청 가능 시각(2-1의 `lastRequestAt`) 정각까지일 때만 준다. 조회가 링크를 새로 발급하지 않는다. 생성 응답을 놓친 예약자는 내 정보의 `activeGatherings`에서 모임 ID를 찾아 이 조회로 같은 링크를 다시 받는다.
+- 확정 뒤에는 현재 회차의 유효한 주문서와 거기에 연결된 요청·예약 ID만 준다. 무효가 된 이전 주문서의 요청·예약 ID는 섞이지 않는다.
+- 회원 확인부터 마지막 목록까지 한 읽기 트랜잭션(REPEATABLE READ)의 같은 시점에서 읽는다. 조회 도중 본인이 나가도 진행 중인 응답은 나가기 전 값이고 다음 조회는 404다.
+- 조회로 참여·금액 확인·분담안 버전·좌석·주문서·알림은 바뀌지 않는다.
 
 <a id="api-2-4"></a>
 
