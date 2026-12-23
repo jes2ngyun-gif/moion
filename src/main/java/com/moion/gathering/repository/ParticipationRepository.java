@@ -59,4 +59,22 @@ public class ParticipationRepository {
             throw new IllegalStateException("참여를 저장하지 못했습니다.");
         }
     }
+
+    // 현재 인원. 결제 예정자는 참여 계정 수, 방문자는 거기에 동반인 수를 더한 값. 0몫 동반인도 방문자다
+    // 동반인을 붙이면 한 계정이 여러 줄이 되므로 계정은 DISTINCT로 센다
+    public Headcount countCurrent(long gatheringId) {
+        return jdbc.sql("""
+                SELECT COUNT(DISTINCT p.id) AS payer_count,
+                       COUNT(DISTINCT p.id) + COUNT(c.id) AS visitor_count
+                FROM participant p
+                LEFT JOIN companion c ON c.participant_id = p.id
+                WHERE p.gathering_id = :g AND p.status = 'JOINED' AND p.left_at IS NULL
+                """)
+                .param("g", gatheringId)
+                .query((rs, rowNum) -> new Headcount(rs.getInt("visitor_count"), rs.getInt("payer_count")))
+                .single();
+    }
+
+    public record Headcount(int visitorCount, int payerCount) {
+    }
 }
