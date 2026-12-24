@@ -26,6 +26,8 @@ public enum ErrorCode {
     REQUEST_WINDOW_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "이 회차는 지금 모임을 만들거나 참여할 수 없습니다."),
     // 없는 모임, 종료된 모임, 지금 참여 중이 아닌 모임을 구분하지 않는다. 모임이 있는지도 알려 주지 않는다
     GATHERING_NOT_FOUND(HttpStatus.NOT_FOUND, "모임을 찾을 수 없습니다."),
+    // 틀린 토큰, 교체·폐기된 링크, 마감, 차단을 구분하지 않는다. 왜 못 쓰는지 알려 주지 않는다
+    INVITE_UNAVAILABLE(HttpStatus.NOT_FOUND, "사용할 수 없는 초대 링크입니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다
