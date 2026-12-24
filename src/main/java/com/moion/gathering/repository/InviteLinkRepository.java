@@ -1,10 +1,12 @@
 package com.moion.gathering.repository;
 
+import org.springframework.cglib.core.Local;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Optional;
 
 // 초대 링크 행. 토큰은 현재 참여자가 다시 조회할 수 있게 원문으로 저장
@@ -55,6 +57,37 @@ public class InviteLinkRepository {
                 .optional();
     }
 
+    // 이 회원이 토큰으로 열어 볼 수 있는 모임. 아직 참여하지 않은 회원도 본다
+    // 토큰은 대소문자까지 같아야 한다(열의 이진 collation). 하나라도 어긋나면 이유를 구분하지 않고 비어 있다
+    public Optional<OpenInvite> findOpenInvite(String token, long memberId, long storeId) {
+        return jdbc.sql("""
+                SELECT g.id, g.time_slot_id, ts.starts_at, s.open_time, s.close_time, s.max_party
+                FROM invite_link l
+                JOIN gathering g ON g.id = l.gathering_id
+                JOIN time_slot ts ON ts.id = g.time_slot_id
+                JOIN store s ON s.id = ts.store_id AND s.id = :storeId
+                WHERE l.token = :token AND l.status = 'VALID' AND l.ended_at IS NULL
+                  AND l.version = (SELECT MAX(latest.version) FROM invite_link latest
+                                   WHERE latest.gathering_id = l.gathering_id)
+                  AND g.status = 'EDITING' AND g.closed_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM gathering_block b
+                                  WHERE b.gathering_id = g.id AND b.member_id = :me
+                                    AND b.unblocked_at IS NULL)
+                """)
+                .param("token", token)
+                .param("me", memberId)
+                .param("storeId", storeId)
+                .query((rs, rowNum) -> new OpenInvite(
+                        rs.getLong("id"),
+                        rs.getLong("time_slot_id"),
+                        rs.getObject("starts_at", LocalDateTime.class),
+                        rs.getObject("open_time", LocalTime.class),
+                        rs.getObject("close_time", LocalTime.class),
+                        rs.getInt("max_party")))
+                .optional();
+
+    }
+
     private static int errorCodeOf(Throwable exception) {
         Throwable cause = exception;
         while (cause != null) {
@@ -64,6 +97,10 @@ public class InviteLinkRepository {
             cause = cause.getCause();
         }
         return 0;
+    }
+
+    public record OpenInvite(long gatheringId, long timeSlotId, LocalDateTime startsAt,
+                             LocalTime openTime, LocalTime closeTime, int maxParty) {
     }
 
     // 토큰이 로그에 찍히지 않게 toString에서 뺀다
