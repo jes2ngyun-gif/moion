@@ -1,6 +1,5 @@
 package com.moion.gathering.repository;
 
-import org.springframework.cglib.core.Local;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -85,7 +84,30 @@ public class InviteLinkRepository {
                         rs.getObject("close_time", LocalTime.class),
                         rs.getInt("max_party")))
                 .optional();
+    }
 
+    // 토큰이 가리키는 모임 번호만 찾는다. 링크가 유효한지는 모임을 잠근 뒤 isLatestValid로 본다
+    public Optional<Long> findGatheringId(String token) {
+        return jdbc.sql("SELECT gathering_id FROM invite_link WHERE token = :token")
+                .param("token", token)
+                .query(Long.class)
+                .optional();
+    }
+
+    // 이 토큰이 그 모임에서 가장 최근에 발급한 링크이고 아직 유효한가
+    public boolean isLatestValid(long gatheringId, String token) {
+        return jdbc.sql("""
+                SELECT COUNT(*)
+                FROM invite_link link
+                WHERE link.gathering_id = :g AND link.token = :token
+                  AND link.status = 'VALID' AND link.ended_at IS NULL
+                  AND link.version = (SELECT MAX(latest.version) FROM invite_link latest
+                                      WHERE latest.gathering_id = :g)
+                """)
+                .param("g", gatheringId)
+                .param("token", token)
+                .query(Integer.class)
+                .single() == 1;
     }
 
     private static int errorCodeOf(Throwable exception) {
