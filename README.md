@@ -1,44 +1,106 @@
 # 모이온 (MOION)
 
-여러 사람이 하나의 음식점 예약에 함께 참여해 메뉴와 비용을 합의하고 각자 결제하면, 매장은 이를 하나의 예약과 조리 주문으로 받는 단체 모임 공동 선주문·참여자별 개별결제 서비스입니다.
+> 예약은 하나로, 결제는 각자.
+> 단체 모임에서 메뉴를 함께 고르고, 각자 자기 몫만 미리 결제하는 식당 예약 서비스
 
-설계 문서는 [문서 목차](docs/README.md)에서 확인할 수 있습니다.
+5년 동안 음식점을 운영하며 겪은 단체 예약 문제에서 시작했다. 20명까지 들어가는 방을 비워 뒀는데 8명만 오거나, 다른 단체를 거절하고 잡아 둔 자리가 연락 한 통으로 취소되기도 했다. 모이온에서는 올 사람이 직접 참여해 메뉴를 고르고, 모두 결제해야 예약이 확정된다.
 
-## 현재 상태
+- **기간·인원**: 2026.11 ~ 개발 중 · 1인 (기획·설계·백엔드·시연 화면)
+- **프로젝트 소개**: [노션에서 보기](https://caring-morocco-3c6.notion.site/41ed4f2792ea8049a61df66d3f4e84a5) (기획 배경, 기술적 의사결정, 트러블슈팅)
+- **배포 주소**: 첫 배포 후 추가
 
-| 구분 | 상태 |
-|---|---|
-| 1단계 설계 문서 | 확정: [비즈니스 정책](docs/policy.md) v31, [ERD](docs/erd.md) v0.4(25개 테이블, [DBML](docs/erd.dbml)), [API 명세](docs/api.md) 37개, [개발 컨벤션](docs/convention.md) v0.1 |
-| 첫 배포 범위 | API 명세 37개 중 24개를 첫 배포에서 구현하고 13개는 다음 배포로 미룬다([API 명세의 첫 배포 범위](docs/api.md#첫-배포-범위)). 정책·ERD·API 명세는 그대로 유지한다(2026-12-17 결정) |
-| 구현 | Flyway V1으로 업무 테이블 25개와 DB 제약 생성(PR #2). 본인인증을 거친 회원가입 API 3개(CSRF 토큰 받기·본인인증 시작·회원 가입)와 동일인 중복 가입 방지 구현(이슈 #3). `demo` 프로필에서만 열리는 가입 시연 화면(PR #8, 운영 프로필이 함께 켜지면 차단). 세션 로그인과 로그아웃을 구현했다(이슈 #11). 내 정보 조회에서 본인과 현재 참여 모임·직원 소속을 확인한다(이슈 #13). 날짜별 예약 회차와 잔여 좌석·요청 가능 시간을 조회한다(이슈 #17). 회차를 골라 모임을 만들면 예약자 참여와 최초 초대 링크를 함께 저장한다(이슈 #19). 현재 참여자는 모임을 다시 열어 편집 중인 메뉴나 확정 주문서, 유효한 초대 링크를 확인한다(이슈 #21). 초대받은 회원은 참여하기 전에 링크로 방문 시각과 인원, 참여 가능 여부를 미리 본다(이슈 #23). 초대 링크로 참여하면 인원과 분담안 버전, 금액이 바뀐 사람의 재확인 기준을 함께 저장한다(이슈 #25). 첫 배포 대상 24개 중 11개 구현, 13개 구현 전 |
-| 검증 | MySQL 8.4.13 Testcontainers에서 전체 테스트 272개 통과(실패·건너뜀 0). 실제 HTTP 요청으로 가입·CSRF·세션 경합·동일인 동시 가입, 실제 PortOne 조회 코드(로컬 응답 서버)부터 회원 저장까지 확인. 세션 ID 교체와 로그인 전후 CSRF, 로그아웃한 쿠키의 재사용 거부까지 검증했다. 내 정보의 회원별 조회 범위와 직원 권한 회수 후 소속 갱신을 확인했다. 회차 조회의 날짜 경계·요청 마감과, 다른 연결이 좌석을 바꾸는 중에도 기다리지 않고 한 시점의 값을 읽는지 확인했다. 모임 생성은 같은 회원의 동시 요청에서 하나만 남는지와, 링크 저장이 실패하면 모임·참여까지 함께 롤백되는지 확인했다. 모임 상세는 참여자가 아니면 없는 모임과 같은 404인지, 메뉴 가격이 올라도 확정 주문서 금액이 그대로인지, 조회 도중 참여자가 나가도 한 시점의 값을 읽는지 확인했다. 초대 링크 미리보기는 여러 번 열어도 데이터가 바뀌지 않는지와, 못 쓰는 링크의 이유가 드러나지 않는지 확인했다. 초대 참여는 마지막 한 자리에 두 명이 동시에 들어오면 한 명만 성공하는지, 잠금을 기다리는 사이 링크가 폐기되거나 마감이 지나면 거부하는지, 도중에 실패하면 전부 롤백되는지 확인했다. [검산 사례](docs/verification-cases.md) 1장·7장 일부와 13~20장은 자동 테스트로 확인했고, 2026년 12월 14일 같은 시연 DB에서 모의 인증 5명과 NHN KCP 테스트 채널 1명이 가입했다(가입 API 6건 모두 HTTP 201). 테스트 채널에서 인증 결과 조회와 회원 저장을 확인했고, 실제 휴대폰 명의 확인은 검증 범위에서 제외했다. 나머지 장은 서비스 구현 전 기대 결과 |
+## 진행 상황
 
-## 1단계에서 증명할 것
+첫 배포 API 24개 중 **11개를 구현했다.** 실제 MySQL을 띄운 테스트를 포함해 전체 272개가 통과한다. (2026.12.26 기준)
 
-- 예약별 권한: 손님은 그 예약과의 관계로, 매장 직원은 요청마다 현재 소속 매장으로 판정합니다([역할별 권한](docs/permissions.md)).
-- 동시성: 남은 좌석이 6석일 때 6명 모임 두 개를 동시에 수락해도 정확히 한 모임만 좌석을 확보합니다.
-- 금액 정합성: 100,000원을 6명이 나누면 예약자 16,670원, 나머지 5명 각 16,666원이며 결제 예정 합계는 정확히 100,000원입니다.
-- 다중 결제 정합성: 6명 중 4명이 결제한 뒤 예약이 만료되고, 환불 도중 서버가 중단돼도 원결제별 환불이 한 번씩만 완료되도록 복구합니다([상태 전이표](docs/state-transitions.md)).
-
-첫 배포에서는 모임 나가기, 수락 요청 철회, 결제 대기 조기 종료, 회차 변경, 동반인 구성, 직원 권한 관리와 운영자 조회 API를 제공하지 않습니다. 직원 소속은 테스트·시연 데이터로 준비하고, 미완료 환불은 서버 내부 대조 작업으로 복구합니다.
-
-## 기술
-
-| 기술 | 버전 | 상태 |
+| 기능 | API | 상태 |
 |---|---|---|
-| Java | 21 (Gradle toolchain) | 적용 |
-| Spring Boot | 4.1.3 | 적용 |
-| Gradle Wrapper | 9.7.1 | 적용 |
-| Spring Data JPA, Flyway, MySQL Connector/J | Spring Boot 관리 버전 | 적용 |
-| Testcontainers (MySQL) | Spring Boot 관리 버전 | 적용 |
-| MySQL | 8.4.13 | 테스트 적용(Testcontainers) |
-| Spring Security 세션·CSRF | Spring Boot 관리 버전 | 적용 |
-| PortOne V2 (카드 결제, KCP 본인인증 테스트 채널) | V2 | 본인인증 조회 적용(KCP 테스트 채널 시연 완료, 실연동 전), 카드 결제 예정 |
+| 본인인증 회원가입, 로그인·로그아웃, 내 정보 | 6개 | 완료 |
+| 예약 회차 조회, 모임 만들기, 초대 링크로 참여 | 5개 | 완료 |
+| 공동 장바구니, 내 금액 확인 | 4개 | 다음 작업 |
+| 매장에 수락 요청, 직원의 수락·거절, 매장 업무함 | 4개 | 예정 |
+| 각자 결제, 예약 확정·만료, 전액 환불, 알림함 | 5개 | 예정 |
 
-정확한 의존성은 [build.gradle](build.gradle)을 따릅니다.
+설계한 API는 37개이고, 나머지 13개는 다음 배포로 미뤘다. ([첫 배포 범위](docs/api.md#첫-배포-범위))
+
+## 핵심 성과
+
+**1. 마지막 한 자리에 두 명이 동시에 참여해도 한 명만 들어온다**
+
+모임을 DB에서 잠근 뒤 남은 자리를 다시 확인한다. 기다리는 사이 링크가 폐기되거나 마감이 지난 경우도 거부한다.
+([코드](src/main/java/com/moion/gathering/service/InviteJoinTx.java) · [테스트](src/test/java/com/moion/gathering/controller/InviteJoinConcurrencyTest.java))
+
+**2. 한 사람이 이메일만 바꿔 동시에 가입해도 계정은 하나만 생긴다**
+
+본인인증으로 같은 사람인지 확인하고, DB 유일 키로 한 번 더 막는다.
+([코드](src/main/java/com/moion/member/service/MemberSignupFacade.java) · [테스트](src/test/java/com/moion/member/controller/MemberSignupConcurrencyTest.java))
+
+**3. 10만 원을 6명이 나눠도 합계가 1원도 어긋나지 않는다**
+
+각자 16,666원을 내고, 나누고 남은 4원은 예약자가 더해 16,670원을 낸다.
+([코드](src/main/java/com/moion/gathering/domain/ShareCalculator.java) · [테스트](src/test/java/com/moion/gathering/domain/ShareCalculatorTest.java))
+
+**첫 배포에서 이어서 증명할 것**: 6명 중 4명만 결제한 채 예약이 만료되고, 환불하는 도중 서버가 꺼져도 결제마다 한 번씩만 환불한다. (구현 전)
+
+## 시스템 아키텍처
+
+![개발 환경의 시스템 아키텍처: 브라우저, Spring Boot 서버, MySQL, PortOne](docs/architecture/moion-architecture.png)
+
+- 로그인한 회원은 세션 쿠키로 확인하고, 저장하거나 바꾸는 요청은 CSRF 토큰도 확인한다.
+- 본인인증 결과는 브라우저가 보낸 값을 믿지 않고, 서버가 PortOne에서 직접 조회한다.
+
+## 기술 스택
+
+| 구분 | 기술 | 쓰는 곳 |
+|---|---|---|
+| Backend | Java 21, Spring Boot 4.1.3 | REST API 서버 |
+| Security | Spring Security, BCrypt | 세션 로그인, CSRF 확인, 비밀번호 저장 |
+| Database | MySQL 8.4, Flyway | 테이블 25개를 SQL 파일로 만들고 버전으로 관리 |
+| 데이터 접근 | Spring Data JPA, JdbcClient | 회원 저장은 JPA, 모임의 잠금과 조회는 SQL을 직접 작성 |
+| Test | JUnit 5, Mockito, Testcontainers | 동시 요청과 저장 실패를 실제 MySQL에서 확인 |
+| 외부 연동 | PortOne V2 | KCP 본인인증 테스트 채널 연결 완료, 카드 결제는 구현 전 |
+
+## 실행 방법
+
+Java 21과 Docker가 필요하다. 아래 명령은 Git Bash, macOS, Linux 터미널 기준이다.
+
+**테스트**
+
+MySQL 컨테이너는 테스트가 직접 띄운다. 따로 설정할 값은 없다.
+
+```bash
+./gradlew test
+```
+
+**회원가입 시연 화면**
+
+실제 본인인증 대신 서버가 만든 가짜 신원을 쓰므로 PortOne 계정이 없어도 된다.
+
+```bash
+docker run -d --name moion-demo-mysql -e MYSQL_ROOT_PASSWORD=moion-demo -e MYSQL_DATABASE=moion \
+  -p 3307:3306 -v moion-demo-data:/var/lib/mysql mysql:8.4.13
+
+export SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3307/moion
+export SPRING_DATASOURCE_USERNAME=root
+export SPRING_DATASOURCE_PASSWORD=moion-demo
+export SPRING_PROFILES_ACTIVE=demo
+export MOION_IDENTITY_ROUTE=MOCK
+export MOION_DI_HASH_KEY=<32자 이상의 임의 문자열>
+./gradlew bootRun
+```
+
+MySQL이 처음 켜질 때는 20~30초쯤 기다린 뒤 서버를 실행한다. 서버가 켜지면 `http://localhost:8080/demo/signup.html`을 연다. 테스트는 이 환경 변수를 넣지 않은 새 터미널에서 실행한다. 자세한 순서는 [가입 시연 절차](docs/signup-demo.md)에 있다.
 
 ## 문서
 
-- [문서 목차](docs/README.md)
-- [비즈니스 정책](docs/policy.md) · [역할별 권한](docs/permissions.md) · [상태 전이표](docs/state-transitions.md)
-- [ERD](docs/erd.md) · [API 명세](docs/api.md) · [개발 컨벤션](docs/convention.md) · [검산 사례](docs/verification-cases.md)
+| 문서 | 내용 |
+|---|---|
+| [비즈니스 정책](docs/policy.md) | 금액 분담, 결제 기한, 환불 기준 등 정책 17개 |
+| [역할별 권한](docs/permissions.md) | 예약자·참여자·매장 직원·운영자가 할 수 있는 일 |
+| [상태 전이표](docs/state-transitions.md) | 예약·결제·환불 상태가 바뀌는 조건 |
+| [ERD](docs/erd.md) | 테이블 25개의 관계와 제약 ([그림](docs/erd/moion-erd-v0.4.svg)) |
+| [API 명세](docs/api.md) | 공통 규칙과 API 37개 |
+| [개발 컨벤션](docs/convention.md) | 코드, 트랜잭션, 테스트, 이슈·PR 규칙 |
+| [검산 사례](docs/verification-cases.md) | 금액·시각·동시 요청의 기대 결과와 테스트 기록 |
+
+읽는 순서와 문서별 구현 상태는 [문서 목차](docs/README.md)에 있다.
