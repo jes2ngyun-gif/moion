@@ -64,6 +64,81 @@ public class GatheringRepository {
         return id.longValue();
     }
 
+    // 모임 행을 잠근다. 인원·메뉴·링크를 바꾸는 요청은 모두 이 행을 먼저 잠가 한 줄로 선다
+    public Optional<LockedGathering> lockById(long gatheringId) {
+        return jdbc.sql("""
+                SELECT id, host_member_id, time_slot_id, status, draft_revision, closed_at
+                FROM gathering
+                WHERE id = :g
+                FOR UPDATE
+                """)
+                .param("g", gatheringId)
+                .query((rs, rowNum) -> new LockedGathering(
+                        rs.getLong("id"),
+                        rs.getLong("host_member_id"),
+                        rs.getLong("time_slot_id"),
+                        rs.getString("status"),
+                        rs.getInt("draft_revision"),
+                        rs.getObject("closed_at", LocalDateTime.class)))
+                .optional();
+    }
+
+    public Optional<Long> findSlotId(long gatheringId) {
+        return jdbc.sql("SELECT time_slot_id FROM gathering WHERE id = :g")
+                .param("g", gatheringId)
+                .query(Long.class)
+                .optional();
+    }
+
+    // 참여 마감과 최대 방문 인원을 계산할 회차·매장 정보. 다른 매장의 회차면 비어 있다
+    public Optional<JoinSlot> findJoinSlot(long storeId, long slotId) {
+        return jdbc.sql("""
+                SELECT ts.starts_at, s.open_time, s.close_time, s.max_party
+                FROM time_slot ts JOIN store s ON s.id = ts.store_id
+                WHERE ts.id = :slotId AND s.id = :storeId
+                """)
+                .param("slotId", slotId)
+                .param("storeId", storeId)
+                .query((rs, rowNum) -> new JoinSlot(
+                        rs.getObject("starts_at", LocalDateTime.class),
+                        rs.getObject("open_time", LocalTime.class),
+                        rs.getObject("close_time", LocalTime.class),
+                        rs.getInt("max_party")))
+                .optional();
+    }
+
+    // 잠글 때 읽은 버전에서만 올린다. 한 건이 아니면 전부 되돌리도록 예외를 던진다
+    public void updateDraftRevision(long gatheringId, int oldRevision, int newRevision) {
+        int updated = jdbc.sql("""
+                UPDATE gathering SET draft_revision = :newRevision
+                WHERE id = :g AND draft_revision = :oldRevision
+                  AND status = 'EDITING' AND closed_at IS NULL
+                """)
+                .param("newRevision", newRevision)
+                .param("g", gatheringId)
+                .param("oldRevision", oldRevision)
+                .update();
+        if (updated != 1) {
+            throw new IllegalStateException("분담안 버전을 올리지 못했습니다. gatheringId=" + gatheringId);
+        }
+    }
+
+    // 잠근 시점의 모임. 종료된 모임과 메뉴를 확정한 모임을 구분한다
+    public record LockedGathering(long id, long hostMemberId, long timeSlotId, String status, int draftRevision,
+                                  LocalDateTime closedAt) {
+
+        public boolean isEditing() {
+            return !isClosed() && "EDITING".equals(status);
+        }
+
+        public boolean isClosed() {
+            return closedAt != null || !("EDITING".equals(status) || "EDIT_LOCKED".equals(status));
+        }
+    }
+
+    public record JoinSlot(LocalDateTime startsAt, LocalTime openTime, LocalTime closeTime, int maxParty) {
+    }
+
     // 매장 영업시간과 선택적 회차. 그 매장에 회차가 없으면 timeSlotId와 startsAt이 null이다
     public record SlotRow(LocalTime openTime, LocalTime closeTime, Long timeSlotId, LocalDateTime startsAt) {
     }

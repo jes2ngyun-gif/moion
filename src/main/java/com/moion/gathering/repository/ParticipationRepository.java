@@ -1,6 +1,7 @@
 package com.moion.gathering.repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -42,17 +43,25 @@ public class ParticipationRepository {
                 .optional();
     }
 
-    // active_slot_id에 회차 ID를 넣어야 유일 키(participant_u2)가 같은 회차 중복을 막는다. NULL이면 검사를 피한다
+    // 모임을 만든 예약자의 참여. 첫 분담안 버전 1부터 확인하면 된다
     public void insertJoined(long gatheringId, long memberId, long slotId, LocalDateTime joinedAt) {
+        insertJoined(gatheringId, memberId, slotId, 1, joinedAt);
+    }
+
+    // active_slot_id에 회차 ID를 넣어야 유일 키(participant_u2)가 같은 회차 중복을 막는다. NULL이면 검사를 피한다
+    // reconfirmFrom은 이 분담안 버전부터의 금액 확인만 유효하다는 기준이다
+    public void insertJoined(long gatheringId, long memberId, long slotId, int reconfirmFrom,
+                             LocalDateTime joinedAt) {
         int inserted = jdbc.sql("""
                 INSERT INTO participant
                     (gathering_id, member_id, time_slot_id, status, reconfirm_from_revision,
                      joined_at, left_at, active_slot_id)
-                VALUES (:g, :me, :slotId, 'JOINED', 1, :t, NULL, :slotId)
+                VALUES (:g, :me, :slotId, 'JOINED', :reconfirmFrom, :t, NULL, :slotId)
                 """)
                 .param("g", gatheringId)
                 .param("me", memberId)
                 .param("slotId", slotId)
+                .param("reconfirmFrom", reconfirmFrom)
                 .param("t", joinedAt)
                 .update();
         if (inserted != 1) {
@@ -75,6 +84,98 @@ public class ParticipationRepository {
                 .single();
     }
 
+    // 해제하지 않은 차단이 있는가
+    public boolean isBlocked(long gatheringId, long memberId) {
+        return jdbc.sql("""
+                SELECT COUNT(*) FROM gathering_block
+                WHERE gathering_id = :g AND member_id = :me AND unblocked_at IS NULL
+                """)
+                .param("g", gatheringId)
+                .param("me", memberId)
+                .query(Integer.class)
+                .single() > 0;
+    }
+
+    // 현재 참여자를 한 계정당 한 줄로 읽는다. 몫은 본인 1 + 동반인 몫(0 또는 1)의 합이다
+    public List<CurrentMember> findCurrentMembers(long gatheringId) {
+        return jdbc.sql("""
+                SELECT p.id, p.member_id, p.time_slot_id, p.active_slot_id,
+                       1 + COUNT(c.id) AS visitor_count, 1 + COALESCE(SUM(c.share_units), 0) AS share_units
+                FROM participant p
+                LEFT JOIN companion c ON c.participant_id = p.id
+                WHERE p.gathering_id = :g AND p.status = 'JOINED' AND p.left_at IS NULL
+                GROUP BY p.id, p.member_id, p.time_slot_id, p.active_slot_id
+                ORDER BY p.id
+                """)
+                .param("g", gatheringId)
+                .query((rs, rowNum) -> new CurrentMember(
+                        rs.getLong("id"),
+                        rs.getLong("member_id"),
+                        rs.getLong("time_slot_id"),
+                        rs.getObject("active_slot_id", Long.class),
+                        rs.getInt("visitor_count"),
+                        rs.getInt("share_units")))
+                .list();
+    }
+
+    // 이 모임에 남아 있는 본인의 예전 참여 행. 지금 참여 중이 아닌 것을 확인한 뒤에 쓴다
+    public Optional<PastParticipation> findPast(long gatheringId, long memberId) {
+        return jdbc.sql("SELECT id, joined_at FROM participant WHERE gathering_id = :g AND member_id = :me")
+                .param("g", gatheringId)
+                .param("me", memberId)
+                .query((rs, rowNum) -> new PastParticipation(
+                        rs.getLong("id"), rs.getObject("joined_at", LocalDateTime.class)))
+                .optional();
+    }
+
+    public void deleteCompanions(long participantId) {
+        jdbc.sql("DELETE FROM companion WHERE participant_id = :p")
+                .param("p", participantId)
+                .update();
+    }
+
+    // 나갔거나 내보내진 참여 행을 다시 참여 중으로 바꾼다
+    public void reactivate(long participantId, long slotId, int reconfirmFrom, LocalDateTime joinedAt) {
+        int updated = jdbc.sql("""
+                UPDATE participant
+                SET status = 'JOINED', time_slot_id = :slotId, active_slot_id = :slotId,
+                    left_at = NULL, joined_at = :t, reconfirm_from_revision = :reconfirmFrom
+                WHERE id = :p AND status IN ('LEFT', 'KICKED') AND active_slot_id IS NULL
+                """)
+                .param("slotId", slotId)
+                .param("t", joinedAt)
+                .param("reconfirmFrom", reconfirmFrom)
+                .param("p", participantId)
+                .update();
+        if (updated != 1) {
+            throw new IllegalStateException("재참여를 저장하지 못했습니다. participantId=" + participantId);
+        }
+    }
+
+    // 본인 금액이 바뀐 참여자는 새 분담안 버전부터 다시 확인해야 한다
+    public void requireReconfirm(long gatheringId, List<Long> memberIds, int reconfirmFrom) {
+        int updated = jdbc.sql("""
+                UPDATE participant SET reconfirm_from_revision = :reconfirmFrom
+                WHERE gathering_id = :g AND member_id IN (:memberIds)
+                  AND status = 'JOINED' AND left_at IS NULL
+                """)
+                .param("reconfirmFrom", reconfirmFrom)
+                .param("g", gatheringId)
+                .param("memberIds", memberIds)
+                .update();
+        if (updated != memberIds.size()) {
+            throw new IllegalStateException("재확인 기준을 올리지 못했습니다. gatheringId=" + gatheringId);
+        }
+    }
+
     public record Headcount(int visitorCount, int payerCount) {
+    }
+
+    // visitorCount는 본인과 동반인 수, shareUnits는 이 계정이 낼 몫이다
+    public record CurrentMember(long participantId, long memberId, long timeSlotId, Long activeSlotId,
+                                int visitorCount, int shareUnits) {
+    }
+
+    public record PastParticipation(long id, LocalDateTime joinedAt) {
     }
 }
