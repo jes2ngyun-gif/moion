@@ -175,6 +175,7 @@ public class GatheringDetailFixture {
             jdbc.update("DELETE FROM order_sheet_item WHERE order_sheet_id IN " + sheets, id);
             jdbc.update("DELETE FROM order_sheet WHERE gathering_id = ?", id);
             jdbc.update("DELETE FROM amount_confirmation WHERE gathering_id = ?", id);
+            jdbc.update("DELETE FROM share_exclusion_consent WHERE gathering_id = ?", id);
             jdbc.update("DELETE FROM cart_item WHERE gathering_id = ?", id);
             jdbc.update("DELETE FROM gathering_block WHERE gathering_id = ?", id);
             jdbc.update("""

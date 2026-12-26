@@ -106,6 +106,17 @@ public class BrowserSession {
         return send(builder);
     }
 
+    // PUT 요청. token이 null이면 헤더를 넣지 않는다
+    public Result putWithToken(String path, String json, String token) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(json));
+        if (token != null) {
+            builder.header("X-XSRF-TOKEN", token);
+        }
+        return send(builder);
+    }
+
     // 토큰을 헤더가 아니라 요청 파라미터(_csrf)로만 보낸다
     public Result postWithParameterToken(String path, String json, String token) {
         String url = baseUrl + path + "?_csrf=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
