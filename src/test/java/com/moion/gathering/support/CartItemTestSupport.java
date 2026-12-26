@@ -1,0 +1,68 @@
+package com.moion.gathering.support;
+
+import com.moion.member.support.BrowserSession;
+import com.moion.member.support.BrowserSession.Result;
+import java.util.List;
+import java.util.Map;
+
+// 장바구니 편집 테스트 공통. 참여와 수량 지정은 실제 API로 보내고, 메뉴와 기존 확인·동의 기록은 SQL로 준비한다
+public abstract class CartItemTestSupport extends InviteJoinTestSupport {
+
+    protected Result put(User user, long gatheringId, long menuId, int quantity, int draftRevision) {
+        return put(user.browser(), gatheringId, menuId, quantity, draftRevision);
+    }
+
+    protected Result put(BrowserSession browser, long gatheringId, long menuId, int quantity, int draftRevision) {
+        return browser.putWithToken(cartPath(gatheringId, menuId), body(quantity, draftRevision),
+                browser.csrfToken());
+    }
+
+    protected static String cartPath(Object gatheringId, Object menuId) {
+        return "/api/gatherings/" + gatheringId + "/cart-items/" + menuId;
+    }
+
+    protected static String body(int quantity, int draftRevision) {
+        return "{\"quantity\":" + quantity + ",\"draftRevision\":" + draftRevision + "}";
+    }
+
+    protected long meat(long price) {
+        return rows.menu(configuredStoreId, "고기 1인분", price);
+    }
+
+    // 장바구니의 모든 줄. ID·수량·수정자·수정 시각까지 그대로인지 비교한다
+    protected List<Map<String, Object>> cart(long gatheringId) {
+        return jdbcTemplate.queryForList("SELECT * FROM cart_item WHERE gathering_id = ? ORDER BY id", gatheringId);
+    }
+
+    protected Map<String, Object> line(long gatheringId, long menuId) {
+        return jdbcTemplate.queryForMap("SELECT * FROM cart_item WHERE gathering_id = ? AND menu_id = ?",
+                gatheringId, menuId);
+    }
+
+    // 본인 금액 확인과 분담 제외 동의 기록
+    protected String evidence(long gatheringId) {
+        return jdbcTemplate.queryForList(
+                "SELECT * FROM amount_confirmation WHERE gathering_id = ? ORDER BY id", gatheringId)
+                + "|" + jdbcTemplate.queryForList(
+                "SELECT * FROM share_exclusion_consent WHERE gathering_id = ? ORDER BY id", gatheringId);
+    }
+
+    // 거부된 요청의 앞뒤가 같아야 하는 값 전부
+    protected String fullState(long gatheringId) {
+        return state(gatheringId) + "|" + cart(gatheringId) + "|" + evidence(gatheringId);
+    }
+
+    protected void confirm(long gatheringId, long memberId, int draftRevision, long amount) {
+        jdbcTemplate.update("""
+                INSERT INTO amount_confirmation
+                    (gathering_id, member_id, draft_revision, time_slot_id, amount, share_units,
+                     full_refund_minutes_before, cancel_penalty_rate, noshow_penalty_rate, confirmed_at)
+                VALUES (?, ?, ?, ?, ?, 1, 60, 15, 20, NOW(6))
+                """, gatheringId, memberId, draftRevision, slot, amount);
+        jdbcTemplate.update("""
+                INSERT INTO share_exclusion_consent
+                    (gathering_id, member_id, draft_revision, before_amount, after_amount, reason, consented_at)
+                VALUES (?, ?, ?, ?, ?, '동반인 1명 분담 제외', NOW(6))
+                """, gatheringId, memberId, draftRevision, amount - 1, amount);
+    }
+}

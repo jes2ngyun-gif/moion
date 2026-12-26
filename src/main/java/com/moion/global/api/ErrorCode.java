@@ -34,6 +34,12 @@ public enum ErrorCode {
     GATHERING_NOT_EDITABLE(HttpStatus.CONFLICT, "메뉴를 확정한 모임이라 변경할 수 없습니다."),
     // 동반인까지 포함한 방문 인원이 매장이 정한 예약 1건당 범위를 벗어난다
     PARTY_SIZE_OUT_OF_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "매장이 정한 예약 1건당 방문 인원을 벗어났습니다."),
+    // 화면을 연 뒤 메뉴나 인원이 바뀌었다. 옛 화면의 요청으로 새 내용을 덮어쓰지 않는다
+    DRAFT_REVISION_MISMATCH(HttpStatus.CONFLICT, "분담안이 바뀌었습니다. 최신 내용을 확인해 주세요."),
+    // 없는 메뉴와 다른 매장의 메뉴를 구분하지 않는다
+    MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없습니다."),
+    // 주류, 판매 중지, 선주문 제외 메뉴
+    MENU_NOT_PREORDERABLE(HttpStatus.UNPROCESSABLE_CONTENT, "선주문할 수 없는 메뉴입니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다

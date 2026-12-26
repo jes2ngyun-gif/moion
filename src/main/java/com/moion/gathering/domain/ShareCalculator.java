@@ -5,12 +5,12 @@ import java.util.Map;
 
 // 총액을 몫대로 나눈다. DB·HTTP 없이 계산만 한다
 // 예: 100,000원을 6몫으로 나누면 예약자 16,670원, 나머지 5명 각 16,666원
-public class ShareCalculator {
+public final class ShareCalculator {
 
     private ShareCalculator() {
     }
 
-    // unitsByMember는 회원 번호별 몫(본인 1볷 + 동반인 몫). 결과는 회원 번호별 결제 예정액.
+    // unitsByMember는 회원 번호별 몫(본인 1몫 + 동반인 몫). 결과는 회원 번호별 결제 예정액.
     public static Map<Long, Long> split(long totalAmount, long hostMemberId, Map<Long, Integer> unitsByMember) {
 
         if (totalAmount < 0) {
@@ -22,7 +22,7 @@ public class ShareCalculator {
         long totalUnits = 0;
         for (int units : unitsByMember.values()) {
             if (units < 1) {
-                throw new IllegalArgumentException("결제하는 회원은 1몫 이상이어야 한다.");
+                throw new IllegalArgumentException("결제하는 회원은 1몫 이상이어야 한다");
             }
             totalUnits += units;
         }

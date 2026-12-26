@@ -1,10 +1,15 @@
 package com.moion.gathering.repository;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-// 공동 장바구니의 금액
+// 공동 장바구니의 메뉴, 수량, 금액
 @Repository
 public class CartRepository {
 
@@ -35,4 +40,81 @@ public class CartRepository {
         }
         return total;
     }
+
+    // 담긴 메뉴 번호별 수량. 모임을 잠근 뒤에 읽는다
+    public Map<Long, Integer> findQuantities(long gatheringId) {
+        Map<Long, Integer> quantities = new HashMap<>();
+        jdbc.sql("SELECT menu_id, quantity FROM cart_item WHERE gathering_id = :g ORDER BY menu_id")
+                .param("g", gatheringId)
+                .query(rs -> {
+                    quantities.put(rs.getLong("menu_id"), rs.getInt("quantity"));
+                });
+        return quantities;
+    }
+
+    // 이 트랜잭션이 끝날 때까지 메뉴의 단가와 판매 상태가 바뀌지 않게 잡아 둔다
+    // FOR SHARE는 읽는 쪽끼리는 막지 않아서, 다른 모임도 같은 메뉴를 동시에 담을 수 있다
+    public List<MenuRow> lockMenus(Collection<Long> menuIds) {
+        return jdbc.sql("""
+                SELECT id, store_id, price, status, is_preorderable, is_alcohol
+                FROM menu
+                WHERE id IN (:ids)
+                ORDER BY id
+                FOR SHARE
+                """)
+                .param("ids", menuIds)
+                .query((rs, rowNum) -> new MenuRow(
+                        rs.getLong("id"),
+                        rs.getLong("store_id"),
+                        rs.getLong("price"),
+                        rs.getString("status"),
+                        rs.getBoolean("is_preorderable"),
+                        rs.getBoolean("is_alcohol")))
+                .list();
+    }
+
+    public void insertItem(long gatheringId, long menuId, int quantity, long memberId, LocalDateTime now) {
+        int inserted = jdbc.sql("""
+                INSERT INTO cart_item (gathering_id, menu_id, quantity, updated_by, updated_at)
+                VALUES (:g, :menu, :quantity, :me, :now)
+                """)
+                .param("g", gatheringId)
+                .param("menu", menuId)
+                .param("quantity", quantity)
+                .param("me", memberId)
+                .param("now", now)
+                .update();
+        requireOneRow(inserted, gatheringId, menuId);
+    }
+
+    // 기존 수량에 더하지 않고 최종 수량으로 바꾼다
+    public void updateQuantity(long gatheringId, long menuId, int quantity, long memberId, LocalDateTime now) {
+        int updated = jdbc.sql("""
+                UPDATE cart_item SET quantity = :quantity, updated_by = :me, updated_at = :now
+                WHERE gathering_id = :g AND menu_id = :menu
+                """)
+                .param("quantity", quantity)
+                .param("me", memberId)
+                .param("now", now)
+                .param("g", gatheringId)
+                .param("menu", menuId)
+                .update();
+        requireOneRow(updated, gatheringId, menuId);
+    }
+
+    private static void requireOneRow(int changed, long gatheringId, long menuId) {
+        if (changed != 1) {
+            throw new IllegalStateException("장바구니를 저장하지 못했습니다. gatheringId=" + gatheringId
+                    + ", menuId=" + menuId);
+        }
+    }
+
+    public record MenuRow(long id, long storeId, long price, String status, boolean preorderable, boolean alcohol) {
+
+        // 모임 상세의 메뉴 목록과 같은 조건이다: 판매 중이고 선주문할 수 있으며 주류가 아니다
+        public boolean isOrderable() {
+            return "ON_SALE".equals(status) && preorderable && !alcohol;
+        }
+    }
 }
+
