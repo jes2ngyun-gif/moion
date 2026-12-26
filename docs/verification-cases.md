@@ -400,3 +400,34 @@ MOCK 회원 5명도 같은 조회에서 모든 항목이 같은 결과다.
 - `ShareCalculatorTest`가 1-1~1-3의 분담 금액을 함께 확인했다. 분담 제외 동의 기록은 이번 범위 밖이다.
 - 모임 생성과 참여는 실제 API로 보냈다. 아직 API가 없는 나가기·내보내기·차단·링크 교체와 폐기·동반인·장바구니·확정은 SQL로 준비했다.
 - 동시 요청은 두 요청이 잠금 직전에 모인 뒤 함께 출발하게 했다.
+
+## 21. 장바구니 수량 지정 (POL-001, POL-005, POL-006, POL-016)
+
+19시 회차, 고기 1인분 20,000원, 서울 시각 기준이다. 1원 메뉴는 나눗셈 경계를 보기 위한 검산용이다.
+
+| 번호 | 재현 조건 | 기대 결과 | 확인한 테스트 |
+|---|---|---|---|
+| 21-1 | CSRF 없음·틀림 / 유효한 CSRF로 비로그인·탈퇴 회원 | 403 / 401. 변화 없음 | requiresCsrfThenLogin |
+| 21-2 | 없는 모임, 무관한 계정, 나간·내보낸 회원, 다른 매장, 종료 모임 | 메뉴나 버전이 틀려도 모두 같은 404 | hidesGatheringFromOthers |
+| 21-3 | 메뉴를 확정한 모임 / 편집으로 복귀한 뒤 참여 마감이 지나고 만석 | 버전이 틀려도 409 편집 종료 / 200 | rejectsLockedGathering |
+| 21-4 | 경로 번호와 본문의 형식 오류, 추가 필드 | 400과 틀린 필드, 저장 0건 | rejectsInvalidInput |
+| 21-5 | 없는 메뉴·다른 매장 메뉴 / 주류·판매 중지·선주문 제외 | 404 / 422. 담아 둔 수량을 그대로 보내도 422 | rejectsMenusThatCannotBeOrdered |
+| 21-6 | 예약자가 담은 고기 5개를 참여자가 6개로, 다른 메뉴 10,000원 | 고기 한 줄에 6개, 합계 130,000원. 다른 메뉴·다른 모임·주문서 버전·링크·좌석·알림은 그대로 | replacesQuantityOnSharedLine |
+| 21-7 | 같은 수량을 최신 버전 / 옛 버전으로 재전송 | 200 / 409. 두 경우 모두 수정자·시각·버전·기준 그대로 | keepsEverythingForSameQuantity |
+| 21-8 | 3명이 60,000원에 1원 추가 / 60,002원에 1원 추가 | 20,001·20,000·20,000원, 예약자만 재확인 / 20,001원씩, 1원 줄어든 예약자까지 전원 재확인. 기존 확인·동의 기록 보존 | requiresReconfirmOnlyForChangedAmount |
+| 21-9 | 합계가 long 최댓값 / 1원 초과 / 저장된 합계가 이미 초과 | 200 / 400 / 500 | rejectsTotalBeyondRange |
+| 21-10 | 참여자의 회차가 모임과 다름, 다른 매장 메뉴가 담겨 있음 | 일부만 계산하지 않고 500, 변화 없음 | stopsOnBrokenData |
+| 21-11 | 같은 버전으로 같은 메뉴 5개와 6개를 동시에 / 서로 다른 메뉴를 동시에 | 200과 409, 한 줄, 버전 1회 증가 | savesOnlyOneForSameMenu, savesOnlyOneForDifferentMenus |
+| 21-12 | 초대 참여가 먼저 저장 / 편집이 먼저 저장 | 참여 201·편집 409 / 편집 200·참여 201, 참여는 새 합계로 분담 | rejectsEditAfterJoin, joinsWithNewTotalAfterEdit |
+| 21-13 | 모임 잠금을 기다리는 사이 나가기·종료 / 메뉴 확정 / 탈퇴 | 404 / 409 / 401, 담긴 메뉴 0건 | rechecksAfterWaiting |
+| 21-14 | 금액을 계산하는 동안 다른 연결이 메뉴 가격 잠금을 요청 | 저장이 끝나기 전에는 얻지 못하고, 끝나면 얻음 | keepsPriceWhileCalculating |
+| 21-15 | 새 줄·기존 줄 저장 뒤 마지막 버전 저장 실패 | 500, 줄·수량·수정자·시각·재확인 기준·버전 모두 원래대로. 다시 요청하면 200 | rollsBackEverythingWhenRevisionUpdateFails |
+
+### 21장 실행 근거
+
+2026-12-27 · 이슈 #27 · 테스트 커밋 `fcd4116` · MySQL 8.4.13 Testcontainers에서 전체 318개 통과, 실패·건너뜀 0개.
+
+- `DraftAmountsTest` 4개, `CartItemQuantityRequestTest` 19개, `CartItemServiceTest` 6개는 단위 테스트다. `CartItemApiTest` 10개와 `CartItemConcurrencyTest` 7개는 실제 내장 서버와 MySQL이다.
+- 모임 생성, 참여, 수량 지정은 실제 API로 보냈다. 메뉴, 기존 확인·동의 기록, 나가기, 확정, 종료는 SQL로 준비했다.
+- 동시 요청은 한 서버에 두 요청을 보낸 결과다. 서버 두 대의 경합은 금액 확인을 구현할 때 검증한다.
+- 메뉴 삭제(3-2), 최종 확인 화면(3-4), 금액 확인 저장(3-5)은 이번 검증 범위 밖이다.
