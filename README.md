@@ -57,7 +57,7 @@
 | Security | Spring Security, BCrypt | 세션 로그인, CSRF 확인, 비밀번호 저장 |
 | Database | MySQL 8.4, Flyway | 테이블 25개를 SQL 파일로 만들고 버전으로 관리 |
 | 데이터 접근 | Spring Data JPA, JdbcClient | 회원 저장은 JPA, 모임의 잠금과 조회는 SQL을 직접 작성 |
-| Test | JUnit 5, Mockito, Testcontainers | 동시 요청과 저장 실패를 실제 MySQL에서 확인 |
+| Test | JUnit Jupiter 6, Mockito, Testcontainers | 동시 요청과 저장 실패를 실제 MySQL에서 확인 |
 | 외부 연동 | PortOne V2 | KCP 본인인증 테스트 채널 연결 완료, 카드 결제는 구현 전 |
 
 ## 실행 방법
