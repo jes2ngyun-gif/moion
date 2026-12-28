@@ -45,4 +45,26 @@ class DraftAmountsTest {
         assertThatThrownBy(() -> DraftAmounts.changedMembers(-1, 100, HOST, THREE))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName("120,000원에서 C의 동반인 3명 중 2명을 분담에서 빼면, 더 내게 된 4명만 15,000원에서 20,000원으로 나온다")
+    void findsOnlyMembersWhoPayMoreAfterExclusion() {
+        Map<Long, Integer> visitors = Map.of(1L, 1, HOST, 1, 3L, 4, 4L, 1, 5L, 1);
+        Map<Long, Integer> units = Map.of(1L, 1, HOST, 1, 3L, 2, 4L, 1, 5L, 1);
+        ShareExclusion more = new ShareExclusion(15_000, 20_000, "동반인 2명 분담 제외");
+
+        // 동반인을 데려온 3번은 60,000원에서 40,000원으로 줄어 동의할 것이 없다
+        assertThat(DraftAmounts.split(120_000, HOST, units)).containsEntry(3L, 40_000L);
+        assertThat(DraftAmounts.shareExclusions(120_000, HOST, visitors, units))
+                .isEqualTo(Map.of(1L, more, HOST, more, 4L, more, 5L, more));
+    }
+
+    @Test
+    @DisplayName("분담에서 뺀 동반인이 없거나 총액이 0원이면 더 내게 된 사람도 없다")
+    void returnsNoExclusionWhenNobodyPaysMore() {
+        Map<Long, Integer> withCompanion = Map.of(1L, 1, HOST, 2, 3L, 1);
+        assertThat(DraftAmounts.shareExclusions(100_000, HOST, THREE, THREE)).isEmpty();
+        assertThat(DraftAmounts.shareExclusions(100_000, HOST, withCompanion, withCompanion)).isEmpty();
+        assertThat(DraftAmounts.shareExclusions(0, HOST, withCompanion, THREE)).isEmpty();
+    }
 }
