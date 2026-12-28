@@ -102,6 +102,15 @@ public class CartRepository {
         requireOneRow(updated, gatheringId, menuId);
     }
 
+    // 이 모임이 담은 한 줄만 지운다. 모임 번호가 빠지면 다른 모임이 담은 같은 메뉴까지 지워진다
+    public void deleteItem(long gatheringId, long menuId) {
+        int deleted = jdbc.sql("DELETE FROM cart_item WHERE gathering_id = :g AND menu_id = :menu")
+                .param("g", gatheringId)
+                .param("menu", menuId)
+                .update();
+        requireOneRow(deleted, gatheringId, menuId);
+    }
+
     private static void requireOneRow(int changed, long gatheringId, long menuId) {
         if (changed != 1) {
             throw new IllegalStateException("장바구니를 저장하지 못했습니다. gatheringId=" + gatheringId
