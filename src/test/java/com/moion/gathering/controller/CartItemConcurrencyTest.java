@@ -8,9 +8,11 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.ArgumentMatchers.anyList;
 
 import com.moion.gathering.repository.CartRepository;
 import com.moion.gathering.repository.GatheringRepository;
+import com.moion.gathering.repository.ParticipationRepository;
 import com.moion.gathering.support.CartItemTestSupport;
 import com.moion.member.support.BrowserSession.Result;
 import java.sql.SQLException;
@@ -41,6 +43,9 @@ class CartItemConcurrencyTest extends CartItemTestSupport {
 
     @MockitoSpyBean
     private CartRepository cartRepository;
+
+    @MockitoSpyBean
+    private ParticipationRepository participationRepository;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -218,6 +223,100 @@ class CartItemConcurrencyTest extends CartItemTestSupport {
         doCallRealMethod().when(gatheringRepository).updateDraftRevision(anyLong(), anyInt(), anyInt());
         assertThat(put(guest, gathering, meat, 6, 3).status()).isEqualTo(200);
         assertThat(line(gathering, meat)).containsEntry("quantity", 6).containsEntry("updated_by", guest.id());
+        assertThat(revision(gathering)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("두 사람이 같은 메뉴를 동시에 빼면 200과 409이고 버전은 한 번만 오른다")
+    void removesOnlyOnce() throws Exception {
+        User host = user("cart-remove-host");
+        User guest = user("cart-remove-guest");
+        Invite invite = create(host, slot);
+        long gathering = invite.gatheringId();
+        join(guest, invite.token());
+        long meat = meat(20_000);
+        put(host, gathering, meat, 5, 2);
+        meetAtGatheringLock();
+
+        List<Result> results = together(
+                () -> remove(host, gathering, meat, 3), () -> remove(guest, gathering, meat, 3));
+
+        assertThat(statuses(results)).containsExactly(200, 409);
+        assertThat(cart(gathering)).isEmpty();
+        assertThat(revision(gathering)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("같은 메뉴의 수량 변경과 빼기가 동시에 오면 200과 409이고, 먼저 저장한 쪽의 결과만 남는다")
+    void savesOnlyOneOfChangeAndRemoval() throws Exception {
+        User host = user("cart-mixed-host");
+        User guest = user("cart-mixed-guest");
+        Invite invite = create(host, slot);
+        long gathering = invite.gatheringId();
+        join(guest, invite.token());
+        long meat = meat(20_000);
+        put(host, gathering, meat, 5, 2);
+        meetAtGatheringLock();
+
+        List<Result> results = together(
+                () -> put(host, gathering, meat, 6, 3), () -> remove(guest, gathering, meat, 3));
+
+        assertThat(statuses(results)).containsExactly(200, 409);
+        if (results.get(0).status() == 200) {
+            assertThat(line(gathering, meat)).containsEntry("quantity", 6);
+        } else {
+            assertThat(cart(gathering)).isEmpty();
+        }
+        assertThat(revision(gathering)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("빼기가 먼저 저장되면 옛 화면의 수량 변경은 409이고, 뺀 메뉴가 다시 살아나지 않는다")
+    void keepsRemovedMenuAfterStaleChange() throws Exception {
+        User host = user("cart-stale-host");
+        User guest = user("cart-stale-guest");
+        Invite invite = create(host, slot);
+        long gathering = invite.gatheringId();
+        join(guest, invite.token());
+        long meat = meat(20_000);
+        put(host, gathering, meat, 5, 2);
+
+        List<Result> results = secondGoesFirst(
+                () -> put(host, gathering, meat, 6, 3), () -> remove(guest, gathering, meat, 3));
+
+        assertError(results.get(0), 409, "DRAFT_REVISION_MISMATCH");
+        assertThat(results.get(1).status()).isEqualTo(200);
+        assertThat(cart(gathering)).isEmpty();
+        assertThat(revision(gathering)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("메뉴를 지운 뒤 재확인 기준이나 버전 저장이 실패하면 지운 줄이 번호·수량·수정자·시각까지 돌아온다. 다시 보내면 빠진다")
+    void restoresRemovedLineWhenLaterSaveFails() {
+        User host = user("cart-restore-host");
+        User guest = user("cart-restore-guest");
+        Invite invite = create(host, slot);
+        long gathering = invite.gatheringId();
+        join(guest, invite.token());
+        long meat = meat(20_000);
+        put(host, gathering, meat, 5, 2);
+        at(DAY.atTime(16, 30));
+        String before = fullState(gathering);
+
+        doThrow(new IllegalStateException("재확인 기준 저장 실패")).when(participationRepository)
+                .requireReconfirm(anyLong(), anyList(), anyInt());
+        assertError(remove(guest, gathering, meat, 3), 500, "INTERNAL_ERROR");
+        assertThat(fullState(gathering)).isEqualTo(before);
+        doCallRealMethod().when(participationRepository).requireReconfirm(anyLong(), anyList(), anyInt());
+
+        doThrow(new IllegalStateException("버전 저장 실패")).when(gatheringRepository)
+                .updateDraftRevision(anyLong(), anyInt(), anyInt());
+        assertError(remove(guest, gathering, meat, 3), 500, "INTERNAL_ERROR");
+        assertThat(fullState(gathering)).isEqualTo(before);
+        doCallRealMethod().when(gatheringRepository).updateDraftRevision(anyLong(), anyInt(), anyInt());
+
+        assertThat(remove(guest, gathering, meat, 3).status()).isEqualTo(200);
+        assertThat(cart(gathering)).isEmpty();
         assertThat(revision(gathering)).isEqualTo(4);
     }
 
