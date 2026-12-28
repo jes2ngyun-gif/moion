@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 // 같은 참여 명단으로 메뉴를 바꾸기 전과 후의 총액을 나눠, 본인 금액이 달라진 회원을 찾는다
-public class DraftAmounts {
+public final class DraftAmounts {
 
     private DraftAmounts() {
     }
@@ -16,7 +16,7 @@ public class DraftAmounts {
         Map<Long, Long> before = split(oldTotal, hostMemberId, unitsByMember);
         Map<Long, Long> after = split(newTotal, hostMemberId, unitsByMember);
         return before.keySet().stream()
-                // Long객체는 != 로 비교하면 값이 같아도 다르다고 나올 수 있기 때문에 equlas로 비교한다
+                // Long 객체는 !=로 비교하면 값이 같아도 다르다고 나올 수 있어 equals로 비교한다
                 .filter(memberId -> !before.get(memberId).equals(after.get(memberId)))
                 .sorted()
                 .toList();
