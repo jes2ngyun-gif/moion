@@ -37,7 +37,7 @@
 
 **3. 한 명이 새로 참여하면 금액이 달라진 사람만 재확인 대상으로 표시한다**
 
-각자 낼 금액을 다시 계산해 참여 기록과 함께 저장하고, 도중에 실패하면 모두 되돌린다.
+각자 낼 금액을 다시 나눠 누가 달라졌는지 찾고, 그 표시를 참여 기록과 함께 저장한다. 도중에 실패하면 모두 되돌린다.
 ([코드](src/main/java/com/moion/gathering/service/InviteJoinTx.java) · [금액 테스트](src/test/java/com/moion/gathering/controller/InviteJoinApiTest.java) · [롤백 테스트](src/test/java/com/moion/gathering/controller/InviteJoinConcurrencyTest.java))
 
 **첫 배포에서 이어서 증명할 것**: 6명 중 4명만 결제한 채 예약이 만료되고, 환불하는 도중 서버가 꺼져도 결제마다 한 번씩만 환불한다. (구현 전)

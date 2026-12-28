@@ -81,7 +81,7 @@ Path gatheringId, menuId. Query draftRevision 필수. 본문 없음.
 
 예: `DELETE /api/gatherings/10/cart-items/8?draftRevision=7`
 
-draftRevision은 주소의 쿼리에 정확히 한 번, 1~2,147,483,647의 정수로 보낸다. 없거나 비었거나 두 번 이상이면 값이 같아도 거부한다. 본문을 보내도 읽지 않으므로 폼이나 JSON 본문의 버전은 쿼리를 대신하거나 덮어쓰지 못한다.
+draftRevision은 주소의 쿼리에 정확히 한 번, 1~2,147,483,647의 정수를 숫자로만 적는다. `+7`처럼 부호를 붙이거나 `07`처럼 앞에 0을 붙이면 거부한다. 없거나 비었거나 두 번 이상이면 값이 같아도 거부한다. 본문을 보내도 읽지 않으므로 폼이나 JSON 본문의 버전은 쿼리를 대신하거나 덮어쓰지 못한다.
 
 ### Response
 
