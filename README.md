@@ -11,13 +11,13 @@
 
 ## 진행 상황
 
-첫 배포 API 24개 중 **12개를 구현했다.** 실제 MySQL을 띄운 테스트를 포함해 전체 318개가 통과한다. (2026.12.27 기준)
+첫 배포 API 24개 중 **13개를 구현했다.** 실제 MySQL을 띄운 테스트를 포함해 전체 363개가 통과한다. (2026.12.28 기준)
 
 | 기능 | API | 상태 |
 |---|---|---|
 | 본인인증 회원가입, 로그인·로그아웃, 내 정보 | 6개 | 완료 |
 | 예약 회차 조회, 모임 만들기, 초대 링크로 참여 | 5개 | 완료 |
-| 공동 장바구니, 내 금액 확인 | 4개 | 진행 중 (메뉴 수량 지정 완료) |
+| 공동 장바구니, 내 금액 확인 | 4개 | 진행 중 (메뉴 수량 지정·삭제 완료) |
 | 매장에 수락 요청, 직원의 수락·거절, 매장 업무함 | 4개 | 예정 |
 | 각자 결제, 예약 확정·만료, 전액 환불, 알림함 | 5개 | 예정 |
 
@@ -35,10 +35,10 @@
 본인인증으로 같은 사람인지 확인하고, DB 유일 키로 한 번 더 막는다.
 ([코드](src/main/java/com/moion/member/service/MemberSignupFacade.java) · [테스트](src/test/java/com/moion/member/controller/MemberSignupConcurrencyTest.java))
 
-**3. 10만 원을 6명이 나눠도 합계가 1원도 어긋나지 않는다**
+**3. 한 명이 새로 참여하면 금액이 달라진 사람만 재확인 대상으로 표시한다**
 
-각자 16,666원을 내고, 나누고 남은 4원은 예약자가 더해 16,670원을 낸다.
-([코드](src/main/java/com/moion/gathering/domain/ShareCalculator.java) · [테스트](src/test/java/com/moion/gathering/domain/ShareCalculatorTest.java))
+각자 낼 금액을 다시 계산해 참여 기록과 함께 저장하고, 도중에 실패하면 모두 되돌린다.
+([코드](src/main/java/com/moion/gathering/service/InviteJoinTx.java) · [금액 테스트](src/test/java/com/moion/gathering/controller/InviteJoinApiTest.java) · [롤백 테스트](src/test/java/com/moion/gathering/controller/InviteJoinConcurrencyTest.java))
 
 **첫 배포에서 이어서 증명할 것**: 6명 중 4명만 결제한 채 예약이 만료되고, 환불하는 도중 서버가 꺼져도 결제마다 한 번씩만 환불한다. (구현 전)
 
