@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.moion.gathering.dto.CartItemQuantityResponse;
+import com.moion.gathering.dto.CartItemRemovalResponse;
 import com.moion.gathering.repository.CartRepository;
 import com.moion.gathering.repository.CartRepository.MenuRow;
 import com.moion.gathering.repository.GatheringDetailQueryRepository;
@@ -172,6 +173,56 @@ class CartItemServiceTest {
         verify(gatherings, never()).updateDraftRevision(anyLong(), anyInt(), anyInt());
     }
 
+    @Test
+    @DisplayName("뺄 때도 메뉴를 잠근 뒤 지우고, 판매가 중지된 메뉴도 막지 않으며, 기준과 버전을 마지막에 올린다")
+    void locksThenDeletes() {
+        when(carts.lockMenus(anyCollection())).thenReturn(List.of(
+                new MenuRow(MENU, STORE, 20_000, "SOLD_OUT", false, false)));
+        when(carts.currentTotal(GATHERING, STORE)).thenReturn(110_000L, 10_000L);
+
+        CartItemRemovalResponse response = service.removeItem(ME, GATHERING, MENU, 7);
+
+        assertThat(response).isEqualTo(new CartItemRemovalResponse(GATHERING, MENU, 10_000, 8));
+        InOrder order = inOrder(gatherings, participations, carts);
+        order.verify(gatherings).lockById(GATHERING);
+        order.verify(participations).lockActiveMember(ME);
+        order.verify(carts).lockMenus(new TreeSet<>(List.of(MENU)));
+        order.verify(carts).currentTotal(GATHERING, STORE);
+        order.verify(carts).deleteItem(GATHERING, MENU);
+        order.verify(carts).currentTotal(GATHERING, STORE);
+        order.verify(participations).requireReconfirm(GATHERING, List.of(HOST, ME), 8);
+        order.verify(gatherings).updateDraftRevision(GATHERING, 7, 8);
+    }
+
+    @Test
+    @DisplayName("담겨 있지 않은 메뉴를 빼면 지금 합계와 버전을 답하고 쓰지 않는다. 그 번호의 메뉴를 찾아보지도 않는다")
+    void writesNothingForMissingItem() {
+        long notInCart = MENU + 1;
+        when(carts.currentTotal(GATHERING, STORE)).thenReturn(100_000L);
+        assertThat(service.removeItem(ME, GATHERING, notInCart, 7))
+                .isEqualTo(new CartItemRemovalResponse(GATHERING, notInCart, 100_000, 7));
+        verify(carts).lockMenus(new TreeSet<>(List.of(MENU)));
+
+        when(carts.findQuantities(GATHERING)).thenReturn(Map.of());
+        when(carts.currentTotal(GATHERING, STORE)).thenReturn(0L);
+        assertThat(service.removeItem(ME, GATHERING, MENU, 7))
+                .isEqualTo(new CartItemRemovalResponse(GATHERING, MENU, 0, 7));
+        verify(carts, never()).lockMenus(new TreeSet<>());
+
+        verifyNothingWritten();
+    }
+
+    @Test
+    @DisplayName("지운 뒤 남은 합계가 계산과 다르면 버전을 올리지 않고 멈춘다")
+    void stopsWhenRemainingTotalDiffers() {
+        when(carts.currentTotal(GATHERING, STORE)).thenReturn(110_000L, 9_999L);
+
+        assertThatThrownBy(() -> service.removeItem(ME, GATHERING, MENU, 7))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(gatherings, never()).updateDraftRevision(anyLong(), anyInt(), anyInt());
+    }
+
     private void assertRejected(ErrorCode code) {
         assertThatThrownBy(() -> service.changeQuantity(ME, GATHERING, MENU, 6, 7))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
@@ -185,6 +236,7 @@ class CartItemServiceTest {
     private void verifyNothingWritten() {
         verify(carts, never()).insertItem(anyLong(), anyLong(), anyInt(), anyLong(), any());
         verify(carts, never()).updateQuantity(anyLong(), anyLong(), anyInt(), anyLong(), any());
+        verify(carts, never()).deleteItem(anyLong(), anyLong());
         verify(participations, never()).requireReconfirm(anyLong(), anyList(), anyInt());
         verify(gatherings, never()).updateDraftRevision(anyLong(), anyInt(), anyInt());
     }

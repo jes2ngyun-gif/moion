@@ -5,7 +5,7 @@ import com.moion.member.support.BrowserSession.Result;
 import java.util.List;
 import java.util.Map;
 
-// 장바구니 편집 테스트 공통. 참여와 수량 지정은 실제 API로 보내고, 메뉴와 기존 확인·동의 기록은 SQL로 준비한다
+// 장바구니 편집 테스트 공통. 참여와 수량 지정, 삭제는 실제 API로 보내고, 메뉴와 기존 확인·동의 기록은 SQL로 준비한다
 public abstract class CartItemTestSupport extends InviteJoinTestSupport {
 
     protected Result put(User user, long gatheringId, long menuId, int quantity, int draftRevision) {
@@ -14,6 +14,15 @@ public abstract class CartItemTestSupport extends InviteJoinTestSupport {
 
     protected Result put(BrowserSession browser, long gatheringId, long menuId, int quantity, int draftRevision) {
         return browser.putWithToken(cartPath(gatheringId, menuId), body(quantity, draftRevision),
+                browser.csrfToken());
+    }
+
+    protected Result remove(User user, long gatheringId, long menuId, int draftRevision) {
+        return remove(user.browser(), gatheringId, menuId, draftRevision);
+    }
+
+    protected Result remove(BrowserSession browser, long gatheringId, long menuId, int draftRevision) {
+        return browser.deleteWithToken(cartPath(gatheringId, menuId) + "?draftRevision=" + draftRevision,
                 browser.csrfToken());
     }
 

@@ -117,6 +117,23 @@ public class BrowserSession {
         return send(builder);
     }
 
+    // 본문 없는 DELETE 요청. token이 null이면 헤더를 넣지 않는다
+    public Result deleteWithToken(String path, String token) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path)).DELETE();
+        if (token != null) {
+            builder.header("X-XSRF-TOKEN", token);
+        }
+        return send(builder);
+    }
+
+    // 유효한 CSRF 헤더와 함께 본문이 있는 DELETE를 보낸다. 서버가 본문을 무시하는지 볼 때 쓴다
+    public Result deleteWithBody(String path, String body, String contentType) {
+        return send(HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .header("Content-Type", contentType)
+                .header("X-XSRF-TOKEN", csrfToken)
+                .method("DELETE", HttpRequest.BodyPublishers.ofString(body)));
+    }
+
     // 토큰을 헤더가 아니라 요청 파라미터(_csrf)로만 보낸다
     public Result postWithParameterToken(String path, String json, String token) {
         String url = baseUrl + path + "?_csrf=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
