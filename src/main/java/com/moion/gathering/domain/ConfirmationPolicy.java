@@ -14,8 +14,8 @@ public final class ConfirmationPolicy {
     private ConfirmationPolicy() {
     }
 
-    // latest는 저장된 마지막 확인(없으면 null), now는 지금 분담안에서 확인한다면 남을 내용이다
-    // 분담안 버전은 같지 않아도 된다. 본인의 재확인 기준보다 뒤에 확인했고 내용이 같으면 그대로 유효하다
+    // latest는 저장된 마지막 확인(없으면 null), now는 지금 분담안(주문 내용)에서 확인한다면 남을 내용이다
+    // 분담안(주문 내용) 버전은 같지 않아도 된다. 본인의 재확인 기준보다 뒤에 확인했고 내용이 같으면 그대로 유효하다
     public static boolean isConfirmed(AmountConfirmation latest, AmountConfirmation now, int reconfirmFrom) {
         if (latest == null
                 || latest.draftRevision() < reconfirmFrom || latest.draftRevision() > now.draftRevision()) {

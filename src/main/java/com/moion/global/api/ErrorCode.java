@@ -35,7 +35,7 @@ public enum ErrorCode {
     // 동반인까지 포함한 방문 인원이 매장이 정한 예약 1건당 범위를 벗어난다
     PARTY_SIZE_OUT_OF_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "매장이 정한 예약 1건당 방문 인원을 벗어났습니다."),
     // 화면을 연 뒤 메뉴나 인원이 바뀌었다. 옛 화면의 요청으로 새 내용을 덮어쓰지 않는다
-    DRAFT_REVISION_MISMATCH(HttpStatus.CONFLICT, "분담안이 바뀌었습니다. 최신 내용을 확인해 주세요."),
+    DRAFT_REVISION_MISMATCH(HttpStatus.CONFLICT, "주문 내용이 바뀌었습니다. 최신 내용을 확인해 주세요."),
     // 없는 메뉴와 다른 매장의 메뉴를 구분하지 않는다
     MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없습니다."),
     // 주류, 판매 중지, 선주문 제외 메뉴

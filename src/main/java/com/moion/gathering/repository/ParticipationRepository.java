@@ -43,13 +43,13 @@ public class ParticipationRepository {
                 .optional();
     }
 
-    // 모임을 만든 예약자의 참여. 첫 분담안 버전 1부터 확인하면 된다
+    // 모임을 만든 예약자의 참여. 첫 분담안(주문 내용) 버전 1부터 확인하면 된다
     public void insertJoined(long gatheringId, long memberId, long slotId, LocalDateTime joinedAt) {
         insertJoined(gatheringId, memberId, slotId, 1, joinedAt);
     }
 
     // active_slot_id에 회차 ID를 넣어야 유일 키(participant_u2)가 같은 회차 중복을 막는다. NULL이면 검사를 피한다
-    // reconfirmFrom은 이 분담안 버전부터의 금액 확인만 유효하다는 기준이다
+    // reconfirmFrom은 이 분담안(주문 내용) 버전부터의 금액 확인만 유효하다는 기준이다
     public void insertJoined(long gatheringId, long memberId, long slotId, int reconfirmFrom,
                              LocalDateTime joinedAt) {
         int inserted = jdbc.sql("""
@@ -152,7 +152,7 @@ public class ParticipationRepository {
         }
     }
 
-    // 본인 금액이 바뀐 참여자는 새 분담안 버전부터 다시 확인해야 한다
+    // 본인 금액이 바뀐 참여자는 새 분담안(주문 내용) 버전부터 다시 확인해야 한다
     public void requireReconfirm(long gatheringId, List<Long> memberIds, int reconfirmFrom) {
         int updated = jdbc.sql("""
                 UPDATE participant SET reconfirm_from_revision = :reconfirmFrom

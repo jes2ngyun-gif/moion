@@ -74,7 +74,7 @@ class CartItemConcurrencyTest extends CartItemTestSupport {
     }
 
     @Test
-    @DisplayName("서로 다른 메뉴를 동시에 담아도 같은 분담안이라 200과 409이고 한 줄만 남는다")
+    @DisplayName("서로 다른 메뉴를 동시에 담아도 같은 분담안(주문 내용)이라 200과 409이고 한 줄만 남는다")
     void savesOnlyOneForDifferentMenus() throws Exception {
         User host = user("cart-menus-host");
         User guest = user("cart-menus-guest");

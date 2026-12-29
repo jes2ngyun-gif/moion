@@ -109,7 +109,7 @@ public class InviteJoinTx {
             throw new BusinessException(ErrorCode.PARTY_SIZE_OUT_OF_RANGE);
         }
 
-        // 6. 참여, 금액이 바뀐 사람의 재확인, 분담안 버전을 함께 저장한다. 하나라도 실패하면 모두 되돌린다
+        // 6. 참여, 금액이 바뀐 사람의 재확인, 분담안(주문 내용) 버전을 함께 저장한다. 하나라도 실패하면 모두 되돌린다
         int newRevision = Math.incrementExact(gathering.draftRevision());
         saveParticipation(gathering, memberId, newRevision, now.truncatedTo(ChronoUnit.MICROS));
         List<Long> changed = membersWithChangedAmount(gathering, current, memberId);

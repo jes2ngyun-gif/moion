@@ -6,12 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-// 주소의 ? 뒤에서 분담안 버전을 꺼낸다. 예: draftRevision=7
+// 주소의 ? 뒤에서 분담안(주문 내용) 버전을 꺼낸다. 예: draftRevision=7
 // @RequestParam은 DELETE의 폼 본문까지 섞어 읽어서, 본문에 적힌 버전을 주소의 버전으로 착각할 수 있다
 public final class DraftRevisionQuery {
 
     private static final String DRAFT_REVISION = "draftRevision";
-    private static final String REVISION_INVALID = "올바른 분담안 버전을 입력해 주세요.";
+    private static final String REVISION_INVALID = "올바른 분담안(주문 내용) 버전을 입력해 주세요.";
 
     private DraftRevisionQuery() {
     }

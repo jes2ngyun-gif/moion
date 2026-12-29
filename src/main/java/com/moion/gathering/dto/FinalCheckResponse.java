@@ -2,7 +2,6 @@ package com.moion.gathering.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.moion.gathering.domain.ShareExclusion;
-import org.springframework.security.core.parameters.P;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -41,6 +40,6 @@ public record FinalCheckResponse(
     // 참여자의 이름과 본인 금액이 로그에 찍히지 않게 한다
     @Override
     public String toString() {
-        return "FinalCheckResponse[gatheringId" + gatheringId + "]";
+        return "FinalCheckResponse[gatheringId=" + gatheringId + "]";
     }
 }

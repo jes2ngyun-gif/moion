@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-// 분담안을 바꾸는 요청이 공통으로 지나는 문. 모임을 잠그고, 지금도 편집할 수 있는 참여자의 최신 화면인지 확인한다
+// 분담안(주문 내용)을 바꾸는 요청이 공통으로 지나는 문. 모임을 잠그고, 지금도 편집할 수 있는 참여자의 최신 화면인지 확인한다
 // 잠금은 트랜잭션이 끝나면 풀린다. 그래서 트랜잭션을 연 서비스 안에서만 호출한다
 @Component
 public class EditingGatheringGuard {
