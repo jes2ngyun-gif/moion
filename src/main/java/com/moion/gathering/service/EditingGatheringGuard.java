@@ -10,9 +10,10 @@ import com.moion.global.api.ErrorCode;
 import com.moion.member.domain.MemberStatus;
 import com.moion.member.repository.MemberRepository;
 import com.moion.timeslot.config.StoreProperties;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Component;
 
 // 분담안을 바꾸는 요청이 공통으로 지나는 문. 모임을 잠그고, 지금도 편집할 수 있는 참여자의 최신 화면인지 확인한다
@@ -67,25 +68,13 @@ public class EditingGatheringGuard {
             throw new BusinessException(ErrorCode.GATHERING_NOT_FOUND);
         }
     }
-
-    // 회원 번호별 몫. 한 줄이라도 잘못됐으면 그 사람만 빼고 나누지 않고 멈춘다
+    // 회원 번호별 몫
     private Map<Long, Integer> readUnits(LockedGathering gathering, long memberId) {
         List<CurrentMember> current = participations.findCurrentMembers(gathering.id());
-        Map<Long, Integer> unitsByMember = new HashMap<>();
-        for (CurrentMember member : current) {
-            boolean sameSlot = member.timeSlotId() == gathering.timeSlotId()
-                    && member.activeSlotId() != null && member.activeSlotId() == gathering.timeSlotId();
-            boolean validUnits = member.shareUnits() >= 1 && member.shareUnits() <= member.visitorCount();
-            if (!sameSlot || !validUnits
-                    || unitsByMember.put(member.memberId(), member.shareUnits()) != null) {
-                throw new IllegalStateException("참여 정보가 모임과 맞지 않습니다. participantId="
-                        + member.participantId());
-            }
-        }
-        if (!unitsByMember.containsKey(gathering.hostMemberId()) || !unitsByMember.containsKey(memberId)) {
-            throw new IllegalStateException("예약자나 요청자가 참여 명단에 없습니다. gatheringId=" + gathering.id());
-        }
-        return unitsByMember;
+        CurrentRoster.requireValid(current, gathering.id(), gathering.timeSlotId(),
+                gathering.hostMemberId(), memberId);
+        return current.stream()
+                .collect(Collectors.toMap(CurrentMember::memberId, CurrentMember::shareUnits));
     }
 
     // 잠근 모임과 현재 참여자의 몫

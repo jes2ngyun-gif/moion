@@ -6,7 +6,6 @@ import com.moion.gathering.dto.CartItemRemovalResponse;
 import com.moion.gathering.dto.DraftRevisionQuery;
 import com.moion.gathering.service.CartItemService;
 import com.moion.global.api.ApiResponse;
-import com.moion.global.api.InvalidInputException;
 import com.moion.global.security.CurrentMemberId;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
@@ -23,9 +22,6 @@ import tools.jackson.databind.JsonNode;
 @RestController
 public class CartItemController {
 
-    private static final String GATHERING_ID_INVALID = "올바른 모임 번호를 입력해 주세요.";
-    private static final String MENU_ID_INVALID = "올바른 메뉴 번호를 입력해 주세요.";
-
     private final CartItemService cartItemService;
 
     public CartItemController(CartItemService cartItemService) {
@@ -40,8 +36,8 @@ public class CartItemController {
             @PathVariable String menuId,
             @RequestBody JsonNode body) {
         long memberId = CurrentMemberId.parse(principal);
-        long gathering = parseId(gatheringId, "gatheringId", GATHERING_ID_INVALID);
-        long menu = parseId(menuId, "menuId", MENU_ID_INVALID);
+        long gathering = PathId.gathering(gatheringId);
+        long menu = PathId.menu(menuId);
         CartItemQuantityRequest request = CartItemQuantityRequest.from(body);
         CartItemQuantityResponse data = cartItemService.changeQuantity(
                 memberId, gathering, menu, request.quantity(), request.draftRevision());
@@ -58,8 +54,8 @@ public class CartItemController {
             @PathVariable String menuId,
             HttpServletRequest request) {
         long memberId = CurrentMemberId.parse(principal);
-        long gathering = parseId(gatheringId, "gatheringId", GATHERING_ID_INVALID);
-        long menu = parseId(menuId, "menuId", MENU_ID_INVALID);
+        long gathering = PathId.gathering(gatheringId);
+        long menu = PathId.menu(menuId);
         int draftRevision = DraftRevisionQuery.parse(request.getQueryString());
         CartItemRemovalResponse data = cartItemService.removeItem(memberId, gathering, menu, draftRevision);
         return ResponseEntity.ok()
@@ -67,15 +63,4 @@ public class CartItemController {
                 .body(ApiResponse.ok("장바구니에서 메뉴를 뺐습니다.", data));
     }
 
-    // 경로의 번호는 1 이상의 Long만 받는다. "+1", "01", "1.0"을 숫자로 바꿔 주지 않는다
-    private static long parseId(String value, String field, String reason) {
-        if (!value.matches("[1-9][0-9]{0,18}")) {
-            throw new InvalidInputException(field, reason);
-        }
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException overflow) {
-            throw new InvalidInputException(field, reason);
-        }
-    }
 }

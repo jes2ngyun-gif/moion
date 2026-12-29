@@ -2,6 +2,8 @@ package com.moion.gathering.support;
 
 import com.moion.member.support.BrowserSession;
 import com.moion.member.support.BrowserSession.Result;
+import static org.assertj.core.api.Assertions.assertThat;
+import tools.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 
@@ -62,16 +64,40 @@ public abstract class CartItemTestSupport extends InviteJoinTestSupport {
     }
 
     protected void confirm(long gatheringId, long memberId, int draftRevision, long amount) {
+        saveConfirmation(gatheringId, memberId, draftRevision, amount, 1);
+        saveConsent(gatheringId, memberId, draftRevision, amount - 1, amount, "동반인 1명 분담 제외");
+    }
+
+    // 금액 확인만 저장한다. 회차는 이 테스트의 회차를 쓴다
+    protected void saveConfirmation(long gatheringId, long memberId, int draftRevision, long amount, int shareUnits) {
         jdbcTemplate.update("""
                 INSERT INTO amount_confirmation
                     (gathering_id, member_id, draft_revision, time_slot_id, amount, share_units,
                      full_refund_minutes_before, cancel_penalty_rate, noshow_penalty_rate, confirmed_at)
-                VALUES (?, ?, ?, ?, ?, 1, 60, 15, 20, NOW(6))
-                """, gatheringId, memberId, draftRevision, slot, amount);
+                VALUES (?, ?, ?, ?, ?, ?, 60, 15, 20, NOW(6))
+                """, gatheringId, memberId, draftRevision, slot, amount, shareUnits);
+    }
+
+    protected void saveConsent(long gatheringId, long memberId, int draftRevision, long before, long after,
+                               String reason) {
         jdbcTemplate.update("""
                 INSERT INTO share_exclusion_consent
                     (gathering_id, member_id, draft_revision, before_amount, after_amount, reason, consented_at)
-                VALUES (?, ?, ?, ?, ?, '동반인 1명 분담 제외', NOW(6))
-                """, gatheringId, memberId, draftRevision, amount - 1, amount);
+                VALUES (?, ?, ?, ?, ?, ?, NOW(6))
+                """, gatheringId, memberId, draftRevision, before, after, reason);
+    }
+
+    protected Result finalCheck(User user, long gatheringId) {
+        return user.browser().get("/api/gatherings/" + gatheringId + "/final-check");
+    }
+
+    protected JsonNode finalCheckData(User user, long gatheringId) {
+        Result result = finalCheck(user, gatheringId);
+        assertThat(result.status()).isEqualTo(200);
+        return result.body().path("data");
+    }
+
+    protected boolean confirmed(User user, long gatheringId) {
+        return finalCheckData(user, gatheringId).path("confirmed").asBoolean();
     }
 }
