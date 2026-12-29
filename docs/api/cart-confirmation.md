@@ -190,11 +190,11 @@ Path gatheringId. draftRevision과 companions 배열 필수. 각 shareUnits는 0
 
 ### Request
 
-Path gatheringId. 본문 없음.
+Path gatheringId. 본문 없음. 조회이므로 CSRF 헤더가 필요 없다.
 
 ### Response
 
-**200 OK**. 일반 참여자 예시. 예약자 응답에는 participants[{memberId,name,companionCount,confirmed}]를 추가한다. 동의가 필요하면 exclusionConsent={beforeAmount,afterAmount,reason}이다.
+**200 OK**. 아래는 일반 참여자가 받는 `data` 예시다. 예약자 응답에는 participants와 ineligibleMemberIds를 추가한다. 일반 참여자의 응답에는 이 두 키가 없다. 동의가 필요하면 exclusionConsent={beforeAmount,afterAmount,reason}이고, 필요 없으면 null이다. 응답에 `Cache-Control: no-store`를 적용한다.
 
 ```json
 {
@@ -226,8 +226,10 @@ Path gatheringId. 본문 없음.
 
 | HTTP Status | Error Code | 발생 조건 |
 |---|---|---|
-| 404 | `GATHERING_NOT_FOUND` | 조회 권한 없음 |
-| 409 | `GATHERING_NOT_EDITABLE` | 확정 이후에는 당시 주문서·예약 결과 조회 |
+| 400 | `INVALID_INPUT` | 모임 번호가 1 이상의 정수가 아님 |
+| 401 | `AUTH_REQUIRED` | 로그인하지 않았거나 활성 회원이 아님 |
+| 404 | `GATHERING_NOT_FOUND` | 없는 모임, 종료된 모임, 현재 참여 중이 아닌 모임. 같은 코드와 문구로 답한다 |
+| 409 | `GATHERING_NOT_EDITABLE` | 메뉴를 확정한 모임. 확정 이후에는 당시 주문서·예약 결과를 조회한다 |
 
 ### 비즈니스 규칙
 
@@ -239,6 +241,11 @@ Path gatheringId. 본문 없음.
 120,000원을 8몫으로 나누면 1몫 15,000원이다. 동반인 2명의 몫을 제외해 6몫이 되면 1몫은 20,000원이다. 이 변경으로 부담이 늘어난 결제자의 화면에는 `exclusionConsent: {"beforeAmount":15000,"afterAmount":20000,"reason":"동반인 2명 분담 제외"}`를 표시한다. 금액 확인 시 그 사람이 동의했는지 따로 기록한다.
 
 - 예약자용 `participants`에는 `memberId`, `name`, `companionCount`, `confirmed`, `joinedAt`을 제공한다. `joinedAt`은 현재 참여 이력을 식별하는 시각이다. 개인 화면에는 본인의 청구액 판정 `myAmountEligible`를, 예약자 화면에는 금액 조정이 필요한 현재 참여자 ID 목록 `ineligibleMemberIds`도 표시한다. `minimumChargeAmount`는 해당 채널에서 확인된 양수 하한(원)이며 미확인 시 `null`이다. 이때도 최종 청구액 0원은 거부한다.
+- `confirmed`는 저장된 마지막 확인이 지금도 유효한지다. 본인의 재확인 기준부터 현재 버전까지의 확인 중 마지막 기록을 고르고, 회차·금액·분담 몫이 지금과 같아야 한다. 분담 제외 동의가 필요하면 같은 버전에서 한 동의의 전후 금액과 이유까지 같아야 한다. 버전만 올라간 확인은 유지하고, 금액이 바뀌었다 돌아오거나 다시 참여하면 그 전의 확인을 쓰지 않는다.
+- `exclusionConsent`는 현재 총액을 모든 방문자가 1몫씩 나눈 금액과 실제 몫으로 나눈 금액을 비교해, 실제 금액이 더 큰 본인에게만 준다. 메뉴를 더 담아 오른 금액은 분담 제외가 아니다. 확인을 마친 뒤에도 같은 내용을 보여 주며, 완료 여부는 `confirmed`로 구분한다.
+- 확인 여부와 결제 가능 여부는 별개다. `confirmed`가 true여도 `myAmountEligible`은 false일 수 있고, 매장 수락 요청에서 두 조건을 각각 검사한다.
+- 빈 장바구니도 조회할 수 있다. 금액·위약금·환불액은 0원이고 `myAmountEligible`은 false다.
+- 버전, 금액, 확인 여부는 한 조회 시점의 값이다. 조회 도중 다른 참여자가 장바구니를 바꾸면 이번 응답은 모두 바뀌기 전 값이고, 다음 조회부터 모두 바뀐 값이다.
 
 <a id="api-3-5"></a>
 
