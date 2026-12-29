@@ -115,6 +115,6 @@ class FinalCheckServiceTest {
     }
 
     private static MemberConfirmation row(long memberId) {
-        return new MemberConfirmation(memberId, null, JOINED, 1, null);
+        return new MemberConfirmation(memberId, null, JOINED, 1, null, null, null);
     }
 }

@@ -1,12 +1,14 @@
 package com.moion.gathering.repository;
 
 import com.moion.gathering.domain.AmountConfirmation;
+import com.moion.gathering.domain.ConfirmationPolicy;
 import com.moion.gathering.domain.ShareExclusion;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 // 참여자의 금액 확인과 분담 제외 동의 기록
@@ -51,8 +53,62 @@ public class ConfirmationRepository {
                         rs.getString("display_name"),
                         rs.getObject("joined_at", LocalDateTime.class),
                         rs.getInt("reconfirm_from_revision"),
-                        toConfirmation(rs)))
+                        toConfirmation(rs),
+                        rs.getObject("confirmation_id", Long.class),
+                        rs.getObject("consent_id", Long.class)))
                 .list();
+    }
+
+    // 확인한 내용과 그때의 환불 기준을 함께 남긴다. 나중에 기준이 바뀌어도 이 사람이 본 기준을 알 수 있다
+    public long insertConfirmation(long gatheringId, long memberId, AmountConfirmation confirmation,
+                                   LocalDateTime now) {
+        var keys = new GeneratedKeyHolder();
+        int inserted = jdbc.sql("""
+                INSERT INTO amount_confirmation
+                    (gathering_id, member_id, draft_revision, time_slot_id, amount, share_units,
+                     full_refund_minutes_before, cancel_penalty_rate, noshow_penalty_rate, confirmed_at)
+                VALUES (:g, :me, :revision, :slot, :amount, :units, :freeMinutes, :cancelRate, :noShowRate, :now)
+                """)
+                .param("g", gatheringId)
+                .param("me", memberId)
+                .param("revision", confirmation.draftRevision())
+                .param("slot", confirmation.timeSlotId())
+                .param("amount", confirmation.amount())
+                .param("units", confirmation.shareUnits())
+                .param("freeMinutes", ConfirmationPolicy.FREE_CANCEL_MINUTES)
+                .param("cancelRate", ConfirmationPolicy.LATE_CANCEL_PENALTY_PERCENT)
+                .param("noShowRate", ConfirmationPolicy.NO_SHOW_PENALTY_PERCENT)
+                .param("now", now)
+                .update(keys);
+        return savedId(inserted, keys, gatheringId);
+    }
+
+    // 금액 확인과 같은 버전, 같은 시각으로 남긴다
+    public long insertConsent(long gatheringId, long memberId, int draftRevision, ShareExclusion exclusion,
+                              LocalDateTime now) {
+        var keys = new GeneratedKeyHolder();
+        int inserted = jdbc.sql("""
+                INSERT INTO share_exclusion_consent
+                    (gathering_id, member_id, draft_revision, before_amount, after_amount, reason, consented_at)
+                VALUES (:g, :me, :revision, :before, :after, :reason, :now)
+                """)
+                .param("g", gatheringId)
+                .param("me", memberId)
+                .param("revision", draftRevision)
+                .param("before", exclusion.beforeAmount())
+                .param("after", exclusion.afterAmount())
+                .param("reason", exclusion.reason())
+                .param("now", now)
+                .update(keys);
+        return savedId(inserted, keys, gatheringId);
+    }
+
+    private static long savedId(int inserted, GeneratedKeyHolder keys, long gatheringId) {
+        Number id = keys.getKey();
+        if (inserted != 1 || id == null) {
+            throw new IllegalStateException("금액 확인을 저장하지 못했습니다. gatheringId=" + gatheringId);
+        }
+        return id.longValue();
     }
 
     // LEFT JOIN으로 붙을 줄이 없으면 id가 NULL이다. getLong은 NULL을 0으로 바꾸므로 getObject로 확인한다
@@ -66,8 +122,8 @@ public class ConfirmationRepository {
                 rs.getLong("amount"), rs.getInt("share_units"), agreed);
     }
 
-    // latest는 아직 확인하지 않았으면 null이다
+    // latest와 confirmationId는 아직 확인하지 않았으면 null이고, consentId는 함께 한 동의가 없으면 null이다
     public record MemberConfirmation(long memberId, String name, LocalDateTime joinedAt, int reconfirmFrom,
-                                     AmountConfirmation latest) {
+                                     AmountConfirmation latest, Long confirmationId, Long consentId) {
     }
 }

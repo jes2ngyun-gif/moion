@@ -21,12 +21,9 @@ public final class ConfirmationPolicy {
                 || latest.draftRevision() < reconfirmFrom || latest.draftRevision() > now.draftRevision()) {
             return false;
         }
-        boolean sameShare = latest.timeSlotId() == now.timeSlotId()
-                && latest.amount() == now.amount()
-                && latest.shareUnits() == now.shareUnits();
         boolean agreed = now.agreedExclusion() == null
                 || now.agreedExclusion().equals(latest.agreedExclusion());
-        return sameShare && agreed;
+        return latest.hasSameShare(now) && agreed;
     }
 
     // 0원은 카드로 결제할 수 없다. 최소 금액이 확인됐으면 그 금액과 같은 것까지는 결제할 수 있다

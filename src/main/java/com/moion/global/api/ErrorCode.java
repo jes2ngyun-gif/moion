@@ -40,6 +40,10 @@ public enum ErrorCode {
     MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없습니다."),
     // 주류, 판매 중지, 선주문 제외 메뉴
     MENU_NOT_PREORDERABLE(HttpStatus.UNPROCESSABLE_CONTENT, "선주문할 수 없는 메뉴입니다."),
+    // 최종 확인 화면에서 본인 금액 확인에 체크하지 않았다
+    CONFIRMATION_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "내가 낼 금액을 확인했다고 체크해 주세요."),
+    // 동반인을 분담에서 빼서 더 내게 됐는데 그 내용에 동의하지 않았다
+    CONSENT_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "동반인 분담 제외로 늘어난 금액에 동의해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다
