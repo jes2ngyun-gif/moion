@@ -25,7 +25,6 @@ public class GatheringController {
     private static final String SLOT_REQUIRED = "회차를 선택해 주세요.";
     private static final String SLOT_INVALID = "올바른 회차 번호를 입력해 주세요.";
     private static final String SLOT_ONLY = "회차 번호 외의 값은 보낼 수 없습니다.";
-    private static final String ID_INVALID = "올바른 모임 번호를 입력해 주세요.";
 
     private final GatheringCreateService gatheringCreateService;
     private final GatheringDetailService gatheringDetailService;
@@ -54,22 +53,10 @@ public class GatheringController {
             @AuthenticationPrincipal String principal,
             @PathVariable String gatheringId) {
         long memberId = CurrentMemberId.parse(principal);
-        GatheringDetailResponse data = gatheringDetailService.getDetail(memberId, parseGatheringId(gatheringId));
+        GatheringDetailResponse data = gatheringDetailService.getDetail(memberId, PathId.gathering(gatheringId));
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.ok("모임을 조회했습니다.", data));
-    }
-
-    // 경로의 번호는 1 이상의 Long만 받는다. 문자열로 받아 "+1", "01", "1.0"을 숫자로 바꿔 주지 않는다
-    private static long parseGatheringId(String value) {
-        if (!value.matches("[1-9][0-9]{0,18}")) {
-            throw new InvalidInputException("gatheringId", ID_INVALID);
-        }
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException overflow) {
-            throw new InvalidInputException("gatheringId", ID_INVALID);
-        }
     }
 
     // 객체인지 -> 추가 필드 -> 누락·null -> 정수·Long 범위·양수 순서로 본다
