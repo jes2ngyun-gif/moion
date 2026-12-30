@@ -11,12 +11,12 @@ class ConfirmationPolicyTest {
 
     private static final long SLOT = 5;
     private static final ShareExclusion EXCLUSION = new ShareExclusion(15_000, 20_000, "동반인 2명 분담 제외");
-    // 분담안 8에서 1몫으로 20,000원을 낸다
+    // 분담안(주문 내용) 8에서 1몫으로 20,000원을 낸다
     private static final AmountConfirmation NOW = new AmountConfirmation(8, SLOT, 20_000, 1, null);
     private static final AmountConfirmation NOW_WITH_EXCLUSION =
             new AmountConfirmation(8, SLOT, 20_000, 1, EXCLUSION);
 
-    @ParameterizedTest(name = "분담안 {0}에서 확인, 재확인 기준 {1} -> {2}")
+    @ParameterizedTest(name = "분담안(주문 내용) {0}에서 확인, 재확인 기준 {1} -> {2}")
     @DisplayName("재확인 기준부터 지금 버전까지의 확인만 유효하다. 버전만 올라갔으면 다시 확인하지 않는다")
     @CsvSource({"7, 7, true", "7, 1, true", "8, 8, true", "7, 8, false", "9, 1, false"})
     void acceptsConfirmationWithinRange(int confirmedAt, int reconfirmFrom, boolean expected) {

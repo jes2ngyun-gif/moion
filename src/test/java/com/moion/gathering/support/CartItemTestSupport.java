@@ -52,10 +52,7 @@ public abstract class CartItemTestSupport extends InviteJoinTestSupport {
 
     // 본인 금액 확인과 분담 제외 동의 기록
     protected String evidence(long gatheringId) {
-        return jdbcTemplate.queryForList(
-                "SELECT * FROM amount_confirmation WHERE gathering_id = ? ORDER BY id", gatheringId)
-                + "|" + jdbcTemplate.queryForList(
-                "SELECT * FROM share_exclusion_consent WHERE gathering_id = ? ORDER BY id", gatheringId);
+        return confirmations(gatheringId) + "|" + consents(gatheringId);
     }
 
     // 거부된 요청의 앞뒤가 같아야 하는 값 전부
@@ -85,6 +82,41 @@ public abstract class CartItemTestSupport extends InviteJoinTestSupport {
                     (gathering_id, member_id, draft_revision, before_amount, after_amount, reason, consented_at)
                 VALUES (?, ?, ?, ?, ?, ?, NOW(6))
                 """, gatheringId, memberId, draftRevision, before, after, reason);
+    }
+
+    // 화면에서 본 버전·금액으로 확인한다. 회차는 이 테스트의 회차다
+    protected Result confirmAmount(User user, long gatheringId, int draftRevision, long amount, boolean agree) {
+        return confirmAmount(user.browser(), gatheringId, draftRevision, amount, agree);
+    }
+
+    protected Result confirmAmount(BrowserSession browser, long gatheringId, int draftRevision, long amount,
+                                   boolean agree) {
+        return browser.postWithToken(confirmationPath(gatheringId),
+                confirmationBody(draftRevision, slot, amount, true, agree), browser.csrfToken());
+    }
+
+    protected static String confirmationPath(Object gatheringId) {
+        return "/api/gatherings/" + gatheringId + "/confirmations";
+    }
+
+    protected static String confirmationBody(int draftRevision, long slotId, long amount, boolean confirm,
+                                             boolean agree) {
+        return "{\"draftRevision\":" + draftRevision + ",\"timeSlotId\":" + slotId + ",\"amount\":" + amount
+                + ",\"confirmAmount\":" + confirm + ",\"agreeToShareExclusion\":" + agree + "}";
+    }
+
+    protected static long confirmationId(Result result) {
+        return result.body().path("data").path("amountConfirmationId").asLong();
+    }
+
+    protected List<Map<String, Object>> confirmations(long gatheringId) {
+        return jdbcTemplate.queryForList("SELECT * FROM amount_confirmation WHERE gathering_id = ? ORDER BY id",
+                gatheringId);
+    }
+
+    protected List<Map<String, Object>> consents(long gatheringId) {
+        return jdbcTemplate.queryForList("SELECT * FROM share_exclusion_consent WHERE gathering_id = ? ORDER BY id",
+                gatheringId);
     }
 
     protected Result finalCheck(User user, long gatheringId) {

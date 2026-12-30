@@ -3,14 +3,14 @@ package com.moion.gathering.dto;
 import com.moion.global.api.InvalidInputException;
 import tools.jackson.databind.JsonNode;
 
-// 메뉴 한 종류의 최종 수량과, 화면에서 본 분담안 버전
+// 메뉴 한 종류의 최종 수량과, 화면에서 본 분담안(주문 내용) 버전
 public record CartItemQuantityRequest(int quantity, int draftRevision) {
 
     private static final String QUANTITY = "quantity";
     private static final String DRAFT_REVISION = "draftRevision";
-    private static final String UNKNOWN_FIELD = "수량과 분담안 버전 외의 값은 보낼 수 없습니다.";
+    private static final String UNKNOWN_FIELD = "수량과 분담안(주문 내용) 버전 외의 값은 보낼 수 없습니다.";
     private static final String QUANTITY_INVALID = "수량은 1 이상의 정수로 입력해 주세요.";
-    private static final String REVISION_INVALID = "올바른 분담안 버전을 입력해 주세요.";
+    private static final String REVISION_INVALID = "올바른 분담안(주문 내용) 버전을 입력해 주세요.";
 
     // 객체인지 -> 추가 필드 -> 필드별 누락·타입·범위 순서로 본다. 회원 번호나 단가를 보내면 무시하지 않고 거부한다
     public static CartItemQuantityRequest from(JsonNode body) {

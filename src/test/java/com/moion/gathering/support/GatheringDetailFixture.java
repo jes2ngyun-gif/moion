@@ -132,7 +132,7 @@ public class GatheringDetailFixture {
                 """, orderSheetId, menuId, name, unitPrice, quantity, unitPrice * quantity);
     }
 
-    // 결제자 몫은 본인의 금액 확인 기록이 있어야 저장된다. 모임의 현재 분담안 버전으로 함께 넣는다
+    // 결제자 몫은 본인의 금액 확인 기록이 있어야 저장된다. 모임의 현재 분담안(주문 내용) 버전으로 함께 넣는다
     public void payer(long gatheringId, long orderSheetId, long slotId, long memberId, int shareUnits, long amount) {
         jdbc.update("""
                 INSERT IGNORE INTO amount_confirmation

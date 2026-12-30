@@ -56,7 +56,7 @@ class InviteJoinApiTest extends InviteJoinTestSupport {
                 .containsEntry("status", "JOINED").containsEntry("active_slot_id", slot)
                 .containsEntry("reconfirm_from_revision", 2)
                 .containsEntry("joined_at", DAY.atTime(16, 0));
-        // 참여로 바뀌는 것은 참여자와 분담안 버전뿐이다
+        // 참여로 바뀌는 것은 참여자와 분담안(주문 내용) 버전뿐이다
         assertThat(gatherings.gathering(invite.gatheringId())).containsEntry("next_version", 1);
         assertThat(gatherings.link(invite.gatheringId())).isEqualTo(link);
         assertThat(gatherings.untouchedCounts()).isEqualTo(untouched);

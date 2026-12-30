@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-// 분담안을 바꾸는 요청이 공통으로 지나는 문. 모임을 잠그고, 지금도 편집할 수 있는 참여자의 최신 화면인지 확인한다
+// 분담안(주문 내용)을 바꾸거나 확인하는 요청이 공통으로 지나는 문. 모임을 잠그고, 지금도 편집할 수 있는 참여자의 최신 화면인지 확인한다
 // 잠금은 트랜잭션이 끝나면 풀린다. 그래서 트랜잭션을 연 서비스 안에서만 호출한다
 @Component
 public class EditingGatheringGuard {
@@ -59,7 +59,11 @@ public class EditingGatheringGuard {
         if (gathering.draftRevision() != draftRevision) {
             throw new BusinessException(ErrorCode.DRAFT_REVISION_MISMATCH);
         }
-        return new EditingGathering(gathering, readUnits(gathering, memberId));
+        List<CurrentMember> current = participations.findCurrentMembers(gatheringId);
+        CurrentRoster.requireValid(current, gatheringId, gathering.timeSlotId(), gathering.hostMemberId(), memberId);
+        return new EditingGathering(gathering,
+                current.stream().collect(Collectors.toMap(CurrentMember::memberId, CurrentMember::visitorCount)),
+                current.stream().collect(Collectors.toMap(CurrentMember::memberId, CurrentMember::shareUnits)));
     }
 
     // 없는 모임, 종료된 모임, 남의 모임, 나간 모임을 구분하지 않고 같은 404로 답한다
@@ -68,16 +72,9 @@ public class EditingGatheringGuard {
             throw new BusinessException(ErrorCode.GATHERING_NOT_FOUND);
         }
     }
-    // 회원 번호별 몫
-    private Map<Long, Integer> readUnits(LockedGathering gathering, long memberId) {
-        List<CurrentMember> current = participations.findCurrentMembers(gathering.id());
-        CurrentRoster.requireValid(current, gathering.id(), gathering.timeSlotId(),
-                gathering.hostMemberId(), memberId);
-        return current.stream()
-                .collect(Collectors.toMap(CurrentMember::memberId, CurrentMember::shareUnits));
-    }
 
-    // 잠근 모임과 현재 참여자의 몫
-    public record EditingGathering(LockedGathering gathering, Map<Long, Integer> unitsByMember) {
+    // 잠근 모임과, 현재 참여자의 회원 번호별 방문 인원(동반인 포함)과 몫
+    public record EditingGathering(LockedGathering gathering, Map<Long, Integer> visitorsByMember,
+                                   Map<Long, Integer> unitsByMember) {
     }
 }

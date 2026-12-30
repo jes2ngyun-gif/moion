@@ -199,7 +199,7 @@ class CartItemApiTest extends CartItemTestSupport {
         Result stale = put(host, gathering, meat, 6, 2);
         assertError(stale, 409, "DRAFT_REVISION_MISMATCH");
         assertThat(stale.body().path("message").asString())
-                .isEqualTo("분담안이 바뀌었습니다. 최신 내용을 확인해 주세요.");
+                .isEqualTo("주문 내용이 바뀌었습니다. 최신 내용을 확인해 주세요.");
         assertError(put(host, gathering, meat, 6, 4), 409, "DRAFT_REVISION_MISMATCH");
 
         assertThat(fullState(gathering)).isEqualTo(saved);

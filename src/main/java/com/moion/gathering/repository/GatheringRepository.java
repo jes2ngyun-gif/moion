@@ -119,7 +119,7 @@ public class GatheringRepository {
                 .param("oldRevision", oldRevision)
                 .update();
         if (updated != 1) {
-            throw new IllegalStateException("분담안 버전을 올리지 못했습니다. gatheringId=" + gatheringId);
+            throw new IllegalStateException("분담안(주문 내용) 버전을 올리지 못했습니다. gatheringId=" + gatheringId);
         }
     }
 

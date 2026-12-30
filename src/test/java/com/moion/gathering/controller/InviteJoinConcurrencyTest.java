@@ -144,7 +144,7 @@ class InviteJoinConcurrencyTest extends InviteJoinTestSupport {
     }
 
     @Test
-    @DisplayName("마지막에 분담안 버전을 올리다 실패하면 재참여, 동반인 정리, 다른 사람의 재확인 기준까지 모두 되돌아간다")
+    @DisplayName("마지막에 분담안(주문 내용) 버전을 올리다 실패하면 재참여, 동반인 정리, 다른 사람의 재확인 기준까지 모두 되돌아간다")
     void rollsBackEverythingWhenRevisionUpdateFails() {
         User host = user("race-fail-host");
         User guest = user("race-fail-guest");
