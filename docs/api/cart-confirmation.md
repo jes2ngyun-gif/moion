@@ -259,7 +259,7 @@ Path gatheringId. 본문 없음. 조회이므로 CSRF 헤더가 필요 없다.
 
 ### Request
 
-Path gatheringId. draftRevision·timeSlotId·amount(화면에 표시된 원화)·confirmAmount 필수. 부담 증가 시 agreeToShareExclusion=true도 필수.
+Path gatheringId. draftRevision·timeSlotId·amount(화면에 표시된 원화)·confirmAmount 필수. 부담 증가 시 agreeToShareExclusion=true도 필수. 동의가 필요 없으면 agreeToShareExclusion을 생략할 수 있다. 0원도 보낼 수 있다. 문자열 숫자, 소수, 명시적 null, 명세에 없는 필드는 거부한다.
 
 ```json
 {
@@ -273,7 +273,7 @@ Path gatheringId. draftRevision·timeSlotId·amount(화면에 표시된 원화)�
 
 ### Response
 
-**201 Created · 최초 / 200 OK · 이미 같은 확인**. 제외 동의가 필요 없는 사람의 shareExclusionConsentId는 null.
+**201 Created · 최초 / 200 OK · 이미 같은 확인**. 제외 동의가 필요 없는 사람의 shareExclusionConsentId는 null. draftRevision은 현재 버전이다. 응답에 `Cache-Control: no-store`를 적용한다.
 
 ```json
 {
@@ -288,10 +288,14 @@ Path gatheringId. draftRevision·timeSlotId·amount(화면에 표시된 원화)�
 
 | HTTP Status | Error Code | 발생 조건 |
 |---|---|---|
-| 409 | `DRAFT_REVISION_MISMATCH` | 낡은 버전·회차·금액 |
-| 422 | `CONSENT_REQUIRED` | 필요한 동의를 하지 않음 |
-| 409 | `GATHERING_NOT_EDITABLE` | 편집 종료 |
-| 422 | `CONFIRMATION_REQUIRED` | 본인 확인 미선택 |
+| 400 | `INVALID_INPUT` | 모임 번호나 본문의 형식 오류. errors에 필드 이름을 준다 |
+| 401 | `AUTH_REQUIRED` | 로그인하지 않았거나 활성 회원이 아님 |
+| 403 | `CSRF_INVALID` | CSRF 토큰 누락 또는 불일치 |
+| 404 | `GATHERING_NOT_FOUND` | 없는 모임, 종료된 모임, 현재 참여 중이 아닌 모임. 같은 코드와 문구로 답한다 |
+| 409 | `GATHERING_NOT_EDITABLE` | 메뉴를 확정한 모임. 버전 불일치보다 먼저 판정한다 |
+| 409 | `DRAFT_REVISION_MISMATCH` | 버전·회차·금액 중 하나라도 서버가 지금 계산한 값과 다름. 금액은 1원 차이도 거부한다 |
+| 422 | `CONFIRMATION_REQUIRED` | 본인 확인 미선택(confirmAmount=false) |
+| 422 | `CONSENT_REQUIRED` | 필요한 동의를 보내지 않았거나 false로 보냄 |
 
 ### 비즈니스 규칙
 
@@ -299,3 +303,8 @@ Path gatheringId. draftRevision·timeSlotId·amount(화면에 표시된 원화)�
 - 이미 유효한 확인을 같은 내용으로 보내도 행이 늘지 않는다. 편집 복귀로 버전만 바뀌었고 재확인 대상이 아닌 사람의 유효한 확인은 다시 사용한다. 메뉴 확정과 요청 생성은 매장 수락 요청에서 한다.
 
 - 확인 대상은 현재 서버가 계산한 금액과 회차다. 분담 제외로 부담이 늘어나는 사람은 이번 변경 전후 금액과 이유에 동의해야 한다. 이 내용이 바뀐 뒤에는 과거 동의를 재사용하지 않는다. 0몫 동반인도 방문 인원 1명으로 계산한다.
+- 확인과 동의는 한 트랜잭션에 같은 버전·같은 시각으로 저장하며, 하나라도 실패하면 둘 다 남지 않는다. 동의가 필요 없는 사람이 agreeToShareExclusion=true를 보내도 동의 기록을 만들지 않는다.
+- 다시 보낸 요청은 기존 기록의 ID와 현재 버전을 돌려주고 확인 시각을 바꾸지 않는다. 이미 확인했더라도 옛 버전으로 보내면 409다.
+- 확인은 모임 버전, 다른 참여자의 확인, 좌석, 주문서, 알림을 바꾸지 않는다.
+- 0원도 화면의 금액과 같으면 확인할 수 있다. 결제할 수 있는 금액인지는 매장 수락 요청에서 따로 검사한다.
+- 같은 버전에 다른 금액의 확인이 이미 있으면 덮어쓰지 않고 409로 멈추고 서버 로그에 남긴다. 버전을 올리지 않고 메뉴 단가만 바꾼 데이터에서 생기며, 다시 조회해도 풀리지 않는다. 금액은 같은데 필요한 동의 기록이 없거나 다르면 500이다.
