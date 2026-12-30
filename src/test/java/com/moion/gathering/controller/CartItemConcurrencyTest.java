@@ -11,20 +11,16 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.anyList;
 
 import com.moion.gathering.repository.CartRepository;
-import com.moion.gathering.repository.GatheringRepository;
 import com.moion.gathering.repository.ParticipationRepository;
-import com.moion.gathering.support.CartItemTestSupport;
+import com.moion.gathering.support.EditingRaceTestSupport;
 import com.moion.member.support.BrowserSession.Result;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,14 +28,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// 요청 순서만 제어한다. HTTP 요청, 잠금, SQL은 실제 구현을 쓴다
-class CartItemConcurrencyTest extends CartItemTestSupport {
+class CartItemConcurrencyTest extends EditingRaceTestSupport {
 
     // MySQL 오류 번호: NOWAIT로 잠그려는 행을 다른 연결이 잡고 있다
     private static final int LOCKED_BY_OTHER = 3572;
-
-    @MockitoSpyBean
-    private GatheringRepository gatheringRepository;
 
     @MockitoSpyBean
     private CartRepository cartRepository;
@@ -320,42 +312,6 @@ class CartItemConcurrencyTest extends CartItemTestSupport {
         assertThat(revision(gathering)).isEqualTo(4);
     }
 
-    // 두 요청이 모두 모임 잠금 직전에 도착한 뒤 함께 출발한다
-    private void meetAtGatheringLock() {
-        var barrier = new CyclicBarrier(2);
-        doAnswer(call -> {
-            barrier.await(10, TimeUnit.SECONDS);
-            return call.callRealMethod();
-        }).when(gatheringRepository).lockById(anyLong());
-    }
-
-    // first가 모임 잠금 직전까지 온 것을 확인하고 멈춰 둔 채 second를 끝까지 처리한 다음 first를 보낸다
-    // first는 아직 잠금을 얻지 않아 second를 막지 않는다
-    private List<Result> secondGoesFirst(Callable<Result> first, Callable<Result> second) throws Exception {
-        var arrived = new CountDownLatch(1);
-        var release = new CountDownLatch(1);
-        var calls = new AtomicInteger();
-        doAnswer(call -> {
-            if (calls.incrementAndGet() == 1) {
-                arrived.countDown();
-                await(release);
-            }
-            return call.callRealMethod();
-        }).when(gatheringRepository).lockById(anyLong());
-
-        try (var pool = Executors.newSingleThreadExecutor()) {
-            Future<Result> waiting = pool.submit(first);
-            Result finished;
-            try {
-                await(arrived);
-                finished = second.call();
-            } finally {
-                release.countDown();
-            }
-            return List.of(waiting.get(20, TimeUnit.SECONDS), finished);
-        }
-    }
-
     // 다른 연결이 모임 행을 잠근 채로 수량 지정을 보내고, 요청이 잠금에 도착하면 change를 실행한 뒤 커밋한다
     private Result putWhileLocked(User user, long gatheringId, long menuId, Runnable change) throws Exception {
         var reached = new CountDownLatch(1);
@@ -379,26 +335,5 @@ class CartItemConcurrencyTest extends CartItemTestSupport {
     // 가격을 바꾸려면 얻어야 하는 잠금. 다른 연결이 잡고 있으면 기다리지 않고 바로 실패한다
     private void lockMenuNow(long menuId) {
         jdbcTemplate.queryForList("SELECT id FROM menu WHERE id = ? FOR UPDATE NOWAIT", menuId);
-    }
-
-    private static List<Result> together(Callable<Result> first, Callable<Result> second) throws Exception {
-        try (var pool = Executors.newFixedThreadPool(2)) {
-            Future<Result> a = pool.submit(first);
-            Future<Result> b = pool.submit(second);
-            return List.of(a.get(20, TimeUnit.SECONDS), b.get(20, TimeUnit.SECONDS));
-        }
-    }
-
-    private static void await(CountDownLatch latch) {
-        try {
-            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static List<Integer> statuses(List<Result> results) {
-        return results.stream().map(Result::status).sorted().toList();
     }
 }
