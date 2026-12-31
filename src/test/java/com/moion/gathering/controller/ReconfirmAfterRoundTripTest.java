@@ -10,7 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
-// 동의할 내용이 바뀌었다가 원래대로 돌아와도 옛 동의를 다시 쓰지 않는지 본다. 동반인은 SQL로 준비한다
+// 동의할 내용이 바뀌었다가 원래대로 돌아와도 옛 동의를 다시 쓰지 않는지 본다. 동반인도 실제 API로 등록한다
 class ReconfirmAfterRoundTripTest extends CartItemTestSupport {
 
     @Test
@@ -20,21 +20,21 @@ class ReconfirmAfterRoundTripTest extends CartItemTestSupport {
         long gathering = ready.gathering();
         User guest = ready.six().get(1);
         long won = meat(1);
-        put(guest, gathering, won, 1, 7);
-        Result first = confirmAmount(guest, gathering, 8, 20_001, true);
+        put(guest, gathering, won, 1, 8);
+        Result first = confirmAmount(guest, gathering, 9, 20_001, true);
         assertThat(first.status()).isEqualTo(201);
         String firstRecord = evidence(gathering);
 
         // 중간에는 아무도 확인하지 않는다
-        put(ready.host(), gathering, won, 2, 8);
-        assertReconfirmFrom(ready, 9);
-        assertConsent(finalCheckData(guest, gathering), 120_008, 15_001);
-        put(ready.host(), gathering, won, 1, 9);
+        put(ready.host(), gathering, won, 2, 9);
         assertReconfirmFrom(ready, 10);
+        assertConsent(finalCheckData(guest, gathering), 120_008, 15_001);
+        put(ready.host(), gathering, won, 1, 10);
+        assertReconfirmFrom(ready, 11);
 
         assertConsent(finalCheckData(guest, gathering), 120_007, 15_000);
         assertThat(evidence(gathering)).isEqualTo(firstRecord);
-        assertNewConsentRequired(ready, first, 10);
+        assertNewConsentRequired(ready, first, 11);
     }
 
     @Test
@@ -43,17 +43,17 @@ class ReconfirmAfterRoundTripTest extends CartItemTestSupport {
         Prepared ready = prepare("round-removal");
         long gathering = ready.gathering();
         User guest = ready.six().get(1);
-        put(ready.host(), gathering, meat(1), 1, 7);
+        put(ready.host(), gathering, meat(1), 1, 8);
         long won = meat(1);
-        Result first = confirmAmount(guest, gathering, 8, 20_001, true);
+        Result first = confirmAmount(guest, gathering, 9, 20_001, true);
         assertThat(first.status()).isEqualTo(201);
 
-        put(ready.host(), gathering, won, 1, 8);
-        assertReconfirmFrom(ready, 9);
-        assertThat(remove(ready.host(), gathering, won, 9).status()).isEqualTo(200);
+        put(ready.host(), gathering, won, 1, 9);
         assertReconfirmFrom(ready, 10);
+        assertThat(remove(ready.host(), gathering, won, 10).status()).isEqualTo(200);
+        assertReconfirmFrom(ready, 11);
 
-        assertNewConsentRequired(ready, first, 10);
+        assertNewConsentRequired(ready, first, 11);
     }
 
     @Test
@@ -65,9 +65,9 @@ class ReconfirmAfterRoundTripTest extends CartItemTestSupport {
         Invite invite = create(host, slot);
         long gathering = invite.gatheringId();
         join(guest, invite.token());
-        excludeTwo(gathering, guest);
-        put(host, gathering, meat(1), 5, 2);
-        assertThat(confirmAmount(host, gathering, 3, 3, true).status()).isEqualTo(201);
+        excludeTwo(gathering, guest, 2);
+        put(host, gathering, meat(1), 5, 3);
+        assertThat(confirmAmount(host, gathering, 4, 3, true).status()).isEqualTo(201);
         assertThat(confirmed(host, gathering)).isTrue();
 
         assertThat(join(late, invite.token()).status()).isEqualTo(201);
@@ -77,11 +77,11 @@ class ReconfirmAfterRoundTripTest extends CartItemTestSupport {
         assertThat(data.path("exclusionConsent").path("beforeAmount").asLong()).isEqualTo(1);
         assertThat(data.path("confirmed").asBoolean()).isFalse();
         for (User user : List.of(host, guest, late)) {
-            assertThat(reconfirmFrom(gathering, user.id())).isEqualTo(4);
+            assertThat(reconfirmFrom(gathering, user.id())).isEqualTo(5);
         }
     }
 
-    // 6명이 120,006원을 담고, 예약자의 동반인 2명은 분담에서 뺀다. 버전은 7이다
+    // 6명이 120,006원을 담고, 예약자의 동반인 2명은 분담에서 뺀다. 버전은 8이다
     private Prepared prepare(String prefix) {
         List<User> six = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
@@ -91,15 +91,13 @@ class ReconfirmAfterRoundTripTest extends CartItemTestSupport {
         for (User guest : six.subList(1, 6)) {
             assertThat(join(guest, invite.token()).status()).isEqualTo(201);
         }
-        excludeTwo(invite.gatheringId(), six.get(0));
-        assertThat(put(six.get(0), invite.gatheringId(), meat(120_006), 1, 6).status()).isEqualTo(200);
+        excludeTwo(invite.gatheringId(), six.get(0), 6);
+        assertThat(put(six.get(0), invite.gatheringId(), meat(120_006), 1, 7).status()).isEqualTo(200);
         return new Prepared(six, invite.gatheringId());
     }
 
-    private void excludeTwo(long gatheringId, User user) {
-        long participant = (long) participation(gatheringId, user.id()).get("id");
-        rows.companion(participant, 0);
-        rows.companion(participant, 0);
+    private void excludeTwo(long gatheringId, User user, int draftRevision) {
+        assertThat(bring(user, gatheringId, draftRevision, 0, 0).status()).isEqualTo(200);
     }
 
     private void assertReconfirmFrom(Prepared ready, int revision) {

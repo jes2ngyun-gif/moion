@@ -74,6 +74,49 @@ class TwoServersTest extends CartItemTestSupport {
         assertThat(fullState(gathering)).isEqualTo(before);
     }
 
+    @Test
+    @DisplayName("서버 두 대에서 동시에 동반인을 등록하면 한 건만 남고, 마지막 한 자리에 초대 참여가 겹쳐도 8명을 넘지 않는다")
+    void sharesCompanionLockThroughDatabase() throws Exception {
+        User host = user("servers-bring-host");
+        User guest = user("servers-bring-guest");
+        User late = user("servers-bring-late");
+        Invite invite = create(host, slot);
+        long gathering = invite.gatheringId();
+        join(guest, invite.token());
+
+        try (ConfigurableApplicationContext second = startSecondServer()) {
+            BrowserSession guestOnSecond = login(second, guest);
+            BrowserSession lateOnSecond = login(second, late);
+            for (int round = 0; round < ROUNDS; round++) {
+                int now = revision(gathering);
+                int[] mine = round % 2 == 0 ? new int[] {1, 0} : new int[] {1};
+                List<Result> results = together(() -> bring(host, gathering, now, mine),
+                        () -> bring(guestOnSecond, gathering, now, mine));
+                assertThat(results).extracting(Result::status).containsExactlyInAnyOrder(200, 409);
+                assertThat(revision(gathering)).isEqualTo(now + 1);
+                User winner = results.get(0).status() == 200 ? host : guest;
+                assertThat(companions(gathering, winner)).hasSize(mine.length);
+                // 다음 회차에 두 사람 모두 실제로 바뀌는 요청이 되도록 비워 둔다
+                bring(winner, gathering, now + 1);
+            }
+
+            for (int round = 0; round < ROUNDS; round++) {
+                bring(host, gathering, revision(gathering), 1, 1, 1, 1, 1);
+                int now = revision(gathering);
+                List<Result> results = together(() -> bring(guest, gathering, now, 1),
+                        () -> join(lateOnSecond, invite.token()));
+                assertThat(results).extracting(Result::status).isIn(List.of(200, 422), List.of(409, 201));
+                assertThat(finalCheckData(host, gathering).path("visitorCount").asInt()).isEqualTo(8);
+                // 한 자리가 빈 상태로 되돌린다
+                if (results.get(1).status() == 201) {
+                    rows.leave(gathering, late.id(), "LEFT");
+                } else {
+                    bring(guest, gathering, now + 1);
+                }
+            }
+        }
+    }
+
     // 첫 번째 서버가 쓰는 DB 주소를 그대로 넘긴다. 포트 0은 비어 있는 포트를 골라 쓰라는 뜻이다
     private ConfigurableApplicationContext startSecondServer() {
         return new SpringApplicationBuilder(MoionApplication.class, SignupTestConfiguration.class)
