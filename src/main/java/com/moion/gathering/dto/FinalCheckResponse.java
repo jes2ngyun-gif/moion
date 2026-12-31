@@ -6,7 +6,8 @@ import com.moion.gathering.domain.ShareExclusion;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-// 최종 확인 화면. 금액은 본인 것만 있다
+// 최종 확인 화면. 금액과 동반인 수는 본인 것만 있다
+// 내 0몫 동반인은 myCompanionCount - (myShareUnits - 1)명이다
 // participants와 ineligibleMemberIds는 예약자에게만 있다. null이면 응답에 키 자체가 없다
 public record FinalCheckResponse(
         long gatheringId,
@@ -16,6 +17,7 @@ public record FinalCheckResponse(
         int visitorCount,
         int shareCount,
         long totalAmount,
+        int myCompanionCount,
         int myShareUnits,
         long myAmount,
         boolean confirmed,

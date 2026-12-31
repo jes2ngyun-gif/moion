@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -71,6 +73,25 @@ public class CartRepository {
                         rs.getBoolean("is_preorderable"),
                         rs.getBoolean("is_alcohol")))
                 .list();
+    }
+
+    // 담긴 메뉴의 단가를 번호 순서로 잡아 둔 다음 합계를 구한다. 담긴 메뉴가 없으면 잡을 것도 없고 0원이다
+    // 판매가 중지된 메뉴도 이미 담겼으면 합계에 넣는다. 잘못된 메뉴가 있으면 그 줄만 빼지 않고 멈춘다
+    public long lockAndReadCurrentTotal(long gatheringId, long storeId) {
+        Set<Long> menuIds = new TreeSet<>(findQuantities(gatheringId).keySet());
+        if (menuIds.isEmpty()) {
+            return 0;
+        }
+        List<MenuRow> menus = lockMenus(menuIds);
+        for (MenuRow menu : menus) {
+            if (menu.storeId() != storeId || menu.price() < 0) {
+                throw new IllegalStateException("장바구니에 잘못된 메뉴가 있습니다. menuId=" + menu.id());
+            }
+        }
+        if (menus.size() != menuIds.size()) {
+            throw new IllegalStateException("장바구니에 없는 메뉴가 있습니다. gatheringId=" + gatheringId);
+        }
+        return currentTotal(gatheringId, storeId);
     }
 
     public void insertItem(long gatheringId, long menuId, int quantity, long memberId, LocalDateTime now) {

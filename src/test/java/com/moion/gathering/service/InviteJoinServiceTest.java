@@ -80,18 +80,19 @@ class InviteJoinServiceTest {
     }
 
     @Test
-    @DisplayName("모임, 회원 순서로 잠근 뒤에 링크를 다시 확인하고, 참여를 저장한 다음 버전을 올린다")
+    @DisplayName("모임, 회원 순서로 잠근 뒤에 링크를 다시 확인하고, 메뉴 단가를 잡아 합계를 읽은 다음 참여와 버전을 저장한다")
     void locksBeforeChecking() {
-        when(carts.currentTotal(GATHERING, STORE)).thenReturn(10_000L);
+        when(carts.lockAndReadCurrentTotal(GATHERING, STORE)).thenReturn(10_000L);
 
         JoinResult result = tx.joinOnce(ME, TOKEN);
 
         assertThat(result).isEqualTo(new JoinResult(true, new InviteJoinResponse(GATHERING, ME, "JOINED", 2, 8)));
-        InOrder order = inOrder(gatherings, participations, inviteLinks);
+        InOrder order = inOrder(gatherings, participations, inviteLinks, carts);
         order.verify(gatherings).lockById(GATHERING);
         order.verify(participations).lockActiveMember(ME);
         order.verify(inviteLinks).isLatestValid(GATHERING, TOKEN);
         order.verify(participations).findCurrentMembers(GATHERING);
+        order.verify(carts).lockAndReadCurrentTotal(GATHERING, STORE);
         order.verify(participations).insertJoined(GATHERING, ME, SLOT, 8, DAY.atTime(16, 0));
         order.verify(participations).requireReconfirm(GATHERING, List.of(HOST), 8);
         order.verify(gatherings).updateDraftRevision(GATHERING, 7, 8);
@@ -124,6 +125,22 @@ class InviteJoinServiceTest {
                 new LockedGathering(GATHERING, HOST, SLOT, "EDITING", 7, null)));
         assertCode(ME, TOKEN, ErrorCode.REQUEST_WINDOW_CLOSED);
         verify(participations, never()).insertJoined(anyLong(), anyLong(), anyLong(), anyInt(), any());
+        verifyNoInteractions(carts);
+    }
+
+    @Test
+    @DisplayName("이미 참여 중이거나 정원이 찼거나 같은 회차의 다른 모임에 있으면 메뉴를 잡지 않는다")
+    void doesNotLockMenusWithoutJoining() {
+        when(participations.findCurrentMembers(GATHERING)).thenReturn(List.of(joined(HOST), joined(ME)));
+        assertThat(tx.joinOnce(ME, TOKEN).created()).isFalse();
+
+        when(participations.findCurrentMembers(GATHERING)).thenReturn(
+                List.of(new CurrentMember(HOST, HOST, SLOT, SLOT, 8, 8)));
+        assertCode(ME, TOKEN, ErrorCode.PARTY_SIZE_OUT_OF_RANGE);
+
+        when(participations.findActiveGatheringId(ME, SLOT)).thenReturn(Optional.of(99L));
+        assertThatThrownBy(() -> tx.joinOnce(ME, TOKEN)).isInstanceOf(DuplicateSlotParticipationException.class);
+        verifyNoInteractions(carts);
     }
 
     @Test

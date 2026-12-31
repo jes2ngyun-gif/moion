@@ -67,6 +67,50 @@ class FinalCheckConsistencyTest extends CartItemTestSupport {
     }
 
     @Test
+    @DisplayName("조회 도중 동반인이 바뀌면 진행 중인 응답은 버전·인원·몫·금액이 모두 바뀌기 전, 다음 응답은 모두 바뀐 뒤다")
+    void keepsOneSnapshotWhileCompanionsChange() throws Exception {
+        User host = user("final-companion-host");
+        User guest = user("final-companion-guest");
+        Invite invite = create(host, slot);
+        long gathering = invite.gatheringId();
+        join(guest, invite.token());
+        put(host, gathering, meat(20_000), 3, 2);
+        bring(guest, gathering, 3, 1);
+        assertThat(confirmAmount(guest, gathering, 4, 40_000, false).status()).isEqualTo(201);
+
+        var reached = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var first = new AtomicBoolean(true);
+        // 명단까지 읽고 금액과 확인을 읽기 직전에 멈춘다
+        doAnswer(call -> {
+            Object current = call.callRealMethod();
+            if (first.getAndSet(false)) {
+                reached.countDown();
+                if (!resume.await(10, TimeUnit.SECONDS)) {
+                    throw new AssertionError("동반인 변경 대기 시간 초과");
+                }
+            }
+            return current;
+        }).when(participations).findCurrentMembers(anyLong());
+
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<Result> pending = pool.submit(() -> finalCheck(guest, gathering));
+            try {
+                assertThat(reached.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThat(bring(guest, gathering, 4, 1, 1, 0).status()).isEqualTo(200);
+            } finally {
+                resume.countDown();
+            }
+            JsonNode before = pending.get(10, TimeUnit.SECONDS).body().path("data");
+            assertShown(before, 4, 40_000, true);
+            assertCompanions(before, 3, 1, 2);
+        }
+        JsonNode after = finalCheckData(guest, gathering);
+        assertShown(after, 5, 45_000, false);
+        assertCompanions(after, 5, 3, 3);
+    }
+
+    @Test
     @DisplayName("장바구니가 비었으면 0원으로 조회되고, 5원을 6명이 나누면 0원인 5명만 결제할 수 없는 회원이다")
     void marksMembersWhoCannotPay() {
         List<User> six = new ArrayList<>();
@@ -150,5 +194,11 @@ class FinalCheckConsistencyTest extends CartItemTestSupport {
         assertThat(data.path("draftRevision").asInt()).isEqualTo(draftRevision);
         assertThat(data.path("myAmount").asLong()).isEqualTo(myAmount);
         assertThat(data.path("confirmed").asBoolean()).isEqualTo(confirmed);
+    }
+
+    private static void assertCompanions(JsonNode data, int visitorCount, int myCompanionCount, int myShareUnits) {
+        assertThat(data.path("visitorCount").asInt()).isEqualTo(visitorCount);
+        assertThat(data.path("myCompanionCount").asInt()).isEqualTo(myCompanionCount);
+        assertThat(data.path("myShareUnits").asInt()).isEqualTo(myShareUnits);
     }
 }

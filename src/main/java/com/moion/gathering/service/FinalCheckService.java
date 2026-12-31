@@ -108,9 +108,11 @@ public class FinalCheckService {
 
         // 4. 명단과 금액이 모자란 회원은 예약자에게만 준다. 일반 참여자에게는 null이라 응답에서 키가 빠진다
         long myAmount = amounts.get(memberId);
+        int myCompanionCount = visitors.get(memberId) - 1;
         return new FinalCheckResponse(gatheringId, gathering.draftRevision(), gathering.timeSlotId(),
-                toOffset(gathering.startsAt()), sum(visitors), sum(units), total, units.get(memberId), myAmount,
-                myConfirmed, exclusions.get(memberId), refundTerms(myAmount), NOTICE, isChargeable(myAmount),
+                toOffset(gathering.startsAt()), sum(visitors), sum(units), total,
+                myCompanionCount, units.get(memberId), myAmount, myConfirmed, exclusions.get(memberId),
+                refundTerms(myAmount), NOTICE, isChargeable(myAmount),
                 ConfirmationPolicy.MINIMUM_CHARGE_AMOUNT,
                 isHost ? participants : null, isHost ? ineligibleMemberIds : null);
     }

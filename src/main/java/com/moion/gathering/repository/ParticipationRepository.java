@@ -134,6 +134,30 @@ public class ParticipationRepository {
                 .update();
     }
 
+    // 이 참여자의 동반인을 모두 지우고 새 구성으로 넣는다. 1몫 oneCount명, 나머지는 0몫이다
+    // 지운 수가 잠근 뒤 읽은 수와 다르면 그 사이 누군가 바꾼 것이므로 멈춘다
+    public void replaceCompanions(long participantId, int expectedOldCount, int count, int oneCount) {
+        int deleted = jdbc.sql("DELETE FROM companion WHERE participant_id = :p")
+                .param("p", participantId)
+                .update();
+        if (deleted != expectedOldCount) {
+            throw new IllegalStateException("동반인 수가 읽은 값과 다릅니다. participantId=" + participantId);
+        }
+        for (int i = 0; i < count; i++) {
+            insertCompanion(participantId, i < oneCount ? 1 : 0);
+        }
+    }
+
+    private void insertCompanion(long participantId, int shareUnits) {
+        int inserted = jdbc.sql("INSERT INTO companion (participant_id, share_units) VALUES (:p, :units)")
+                .param("p", participantId)
+                .param("units", shareUnits)
+                .update();
+        if (inserted != 1) {
+            throw new IllegalStateException("동반인을 저장하지 못했습니다. participantId=" + participantId);
+        }
+    }
+
     // 나갔거나 내보내진 참여 행을 다시 참여 중으로 바꾼다
     public void reactivate(long participantId, long slotId, int reconfirmFrom, LocalDateTime joinedAt) {
         int updated = jdbc.sql("""
@@ -152,7 +176,7 @@ public class ParticipationRepository {
         }
     }
 
-    // 본인 금액이 바뀐 참여자는 새 분담안(주문 내용) 버전부터 다시 확인해야 한다
+    // 금액, 몫이나 동의할 내용이 바뀐 참여자는 새 분담안(주문 내용) 버전부터 다시 확인해야 한다
     public void requireReconfirm(long gatheringId, List<Long> memberIds, int reconfirmFrom) {
         int updated = jdbc.sql("""
                 UPDATE participant SET reconfirm_from_revision = :reconfirmFrom

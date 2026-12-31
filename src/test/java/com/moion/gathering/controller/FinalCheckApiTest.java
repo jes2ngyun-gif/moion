@@ -13,9 +13,9 @@ import tools.jackson.databind.JsonNode;
 // 최종 확인 화면 조회 한 건씩의 판정과 응답. 금액 확인 API가 아직 없어 확인과 동의 기록은 SQL로 준비한다
 class FinalCheckApiTest extends CartItemTestSupport {
 
-    // 모든 참여자가 받는 15개 필드. 예약자만 participants와 ineligibleMemberIds를 더 받는다
+    // 모든 참여자가 받는 16개 필드. 예약자만 participants와 ineligibleMemberIds를 더 받는다
     private static final String[] BASE_FIELDS = {"gatheringId", "draftRevision", "timeSlotId", "startsAt",
-            "visitorCount", "shareCount", "totalAmount", "myShareUnits", "myAmount", "confirmed",
+            "visitorCount", "shareCount", "totalAmount", "myCompanionCount", "myShareUnits", "myAmount", "confirmed",
             "exclusionConsent", "refundTerms", "notice", "myAmountEligible", "minimumChargeAmount"};
 
     @Test
@@ -85,6 +85,7 @@ class FinalCheckApiTest extends CartItemTestSupport {
         assertThat(mine.path("visitorCount").asInt()).isEqualTo(6);
         assertThat(mine.path("shareCount").asInt()).isEqualTo(6);
         assertThat(mine.path("totalAmount").asLong()).isEqualTo(100_000);
+        assertThat(mine.path("myCompanionCount").asInt()).isZero();
         assertThat(mine.path("myShareUnits").asInt()).isEqualTo(1);
         assertThat(mine.path("myAmount").asLong()).isEqualTo(16_666);
         assertThat(mine.path("confirmed").asBoolean()).isFalse();
@@ -98,7 +99,7 @@ class FinalCheckApiTest extends CartItemTestSupport {
 
         JsonNode hosts = finalCheckData(host, gathering);
         assertThat(hosts.propertyNames()).contains(BASE_FIELDS)
-                .contains("participants", "ineligibleMemberIds").hasSize(17);
+                .contains("participants", "ineligibleMemberIds").hasSize(18);
         assertThat(hosts.path("myAmount").asLong()).isEqualTo(16_670);
         assertThat(hosts.path("ineligibleMemberIds").isArray()).isTrue();
         assertThat(hosts.path("ineligibleMemberIds").isEmpty()).isTrue();
