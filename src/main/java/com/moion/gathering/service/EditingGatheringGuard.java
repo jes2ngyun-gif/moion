@@ -61,7 +61,13 @@ public class EditingGatheringGuard {
         }
         List<CurrentMember> current = participations.findCurrentMembers(gatheringId);
         CurrentRoster.requireValid(current, gatheringId, gathering.timeSlotId(), gathering.hostMemberId(), memberId);
-        return new EditingGathering(gathering,
+        // 동반인은 회원 번호가 아니라 이 모임의 참여 행에 붙는다. 명단에 본인이 있는지는 위에서 확인했다
+        long participantId = current.stream()
+                .filter(member -> member.memberId() == memberId)
+                .mapToLong(CurrentMember::participantId)
+                .findFirst()
+                .orElseThrow();
+        return new EditingGathering(gathering, participantId,
                 current.stream().collect(Collectors.toMap(CurrentMember::memberId, CurrentMember::visitorCount)),
                 current.stream().collect(Collectors.toMap(CurrentMember::memberId, CurrentMember::shareUnits)));
     }
@@ -73,8 +79,8 @@ public class EditingGatheringGuard {
         }
     }
 
-    // 잠근 모임과, 현재 참여자의 회원 번호별 방문 인원(동반인 포함)과 몫
-    public record EditingGathering(LockedGathering gathering, Map<Long, Integer> visitorsByMember,
-                                   Map<Long, Integer> unitsByMember) {
+    // 잠근 모임, 요청한 회원의 참여 번호, 현재 참여자의 회원 번호별 방문 인원(동반인 포함)과 몫
+    public record EditingGathering(LockedGathering gathering, long participantId,
+                                   Map<Long, Integer> visitorsByMember, Map<Long, Integer> unitsByMember) {
     }
 }

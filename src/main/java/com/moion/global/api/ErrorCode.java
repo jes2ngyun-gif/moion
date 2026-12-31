@@ -44,6 +44,8 @@ public enum ErrorCode {
     CONFIRMATION_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "내가 낼 금액을 확인했다고 체크해 주세요."),
     // 동반인을 분담에서 빼서 더 내게 됐는데 그 내용에 동의하지 않았다
     CONSENT_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "동반인 분담 제외로 늘어난 금액에 동의해 주세요."),
+    // 동반인의 몫은 함께 내면 1, 분담에서 빼면 0이다. 그 밖의 정수를 보냈다
+    INVALID_SHARE_UNITS(HttpStatus.UNPROCESSABLE_CONTENT, "동반인의 분담 몫은 0 또는 1로 입력해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다

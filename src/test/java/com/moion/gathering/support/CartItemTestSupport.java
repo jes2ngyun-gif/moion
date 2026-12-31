@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import tools.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
-// 장바구니 편집 테스트 공통. 참여와 수량 지정, 삭제는 실제 API로 보내고, 메뉴와 기존 확인·동의 기록은 SQL로 준비한다
+// 장바구니 편집 테스트 공통. 참여와 수량 지정, 삭제, 동반인 등록은 실제 API로 보내고, 메뉴와 기존 확인·동의 기록은 SQL로 준비한다
 public abstract class CartItemTestSupport extends InviteJoinTestSupport {
 
     protected Result put(User user, long gatheringId, long menuId, int quantity, int draftRevision) {
@@ -26,6 +28,38 @@ public abstract class CartItemTestSupport extends InviteJoinTestSupport {
     protected Result remove(BrowserSession browser, long gatheringId, long menuId, int draftRevision) {
         return browser.deleteWithToken(cartPath(gatheringId, menuId) + "?draftRevision=" + draftRevision,
                 browser.csrfToken());
+    }
+
+    // 내 동반인 전체를 바꾼다. units를 비우면 모두 빠진다
+    protected Result bring(User user, long gatheringId, int draftRevision, int... units) {
+        return bring(user.browser(), gatheringId, draftRevision, units);
+    }
+
+    protected Result bring(BrowserSession browser, long gatheringId, int draftRevision, int... units) {
+        return browser.putWithToken(companionPath(gatheringId), companionBody(draftRevision, units),
+                browser.csrfToken());
+    }
+
+    protected static String companionPath(Object gatheringId) {
+        return "/api/gatherings/" + gatheringId + "/participants/me/companions";
+    }
+
+    protected static String companionBody(int draftRevision, int... units) {
+        String companions = IntStream.of(units).mapToObj(unit -> "{\"shareUnits\":" + unit + "}")
+                .collect(Collectors.joining(","));
+        return "{\"draftRevision\":" + draftRevision + ",\"companions\":[" + companions + "]}";
+    }
+
+    // 모임에 등록된 동반인 줄 전부. 번호까지 비교해 지웠다가 다시 넣지 않았는지 본다
+    protected List<Map<String, Object>> companions(long gatheringId) {
+        return jdbcTemplate.queryForList("""
+                SELECT c.*, p.member_id FROM companion c JOIN participant p ON p.id = c.participant_id
+                WHERE p.gathering_id = ? ORDER BY c.id
+                """, gatheringId);
+    }
+
+    protected List<Map<String, Object>> companions(long gatheringId, User user) {
+        return companions(gatheringId).stream().filter(row -> row.get("member_id").equals(user.id())).toList();
     }
 
     protected static String cartPath(Object gatheringId, Object menuId) {
@@ -57,7 +91,8 @@ public abstract class CartItemTestSupport extends InviteJoinTestSupport {
 
     // 거부된 요청의 앞뒤가 같아야 하는 값 전부
     protected String fullState(long gatheringId) {
-        return state(gatheringId) + "|" + cart(gatheringId) + "|" + evidence(gatheringId);
+        return state(gatheringId) + "|" + cart(gatheringId) + "|" + companions(gatheringId)
+                + "|" + evidence(gatheringId);
     }
 
     protected void confirm(long gatheringId, long memberId, int draftRevision, long amount) {
