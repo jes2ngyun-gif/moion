@@ -208,7 +208,7 @@ store_staff_grant_request (직원 권한 부여 재시도)
 | share_exclusion_consent | id, gathering_id, member_id, draft_revision, before_amount, after_amount, reason, consented_at | UK(gathering_id, member_id, draft_revision) |
 
 - gathering.draft_revision은 오래 열린 화면에서 이전 분담안(주문 내용)을 확정하는 일을 막는 데 쓴다. 버전이 올랐다는 이유만으로 전원의 확인을 해제하지 않는다.
-- participant.reconfirm_from_revision = 이 사람이 마지막으로 재확인을 요구받은 버전. 본인 금액이 바뀌면 그 사람만, 회차가 바뀌면 전원을 현재 draft_revision으로 올린다. 차단 해제·나간 뒤 재참여한 사람도 올린다.
+- participant.reconfirm_from_revision = 이 사람의 확인을 다시 쓸 수 있는 가장 낮은 버전. 본인 금액·몫이 바뀌거나 분담 제외 동의가 새로 필요해지거나 그 내용이 바뀌면 그 사람만, 회차가 바뀌면 전원을 현재 draft_revision으로 올린다. 원래 내용으로 돌아와도 낮추지 않는다. 차단 해제·나간 뒤 재참여한 사람도 올린다.
 - 유효한 확인 = amount_confirmation.draft_revision ≥ participant.reconfirm_from_revision 이고 time_slot_id가 모임의 현재 회차와 같은 행. 19시 → 20시 → 19시로 회차를 되돌려도 예전 19시 확인은 살아나지 않는다.
 - 분담 제외 동의는 최종 분담안(주문 내용)에서 부담이 늘어난 사람의 기록을 별도로 확인한다(POL-001).
 - 환불 기준은 비율 하나로는 "1시간 전까지 전액 환불" 같은 시간 조건이 복원되지 않으므로, 확인 당시 기준을 불변 사본(full_refund_minutes_before 60, cancel_penalty_rate 15, noshow_penalty_rate 20)으로 저장한다.
