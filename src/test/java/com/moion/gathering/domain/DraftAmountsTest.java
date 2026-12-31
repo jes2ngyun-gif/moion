@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
+
+import com.moion.gathering.domain.DraftAmounts.Draft;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -57,6 +59,62 @@ class DraftAmountsTest {
         assertThat(DraftAmounts.split(120_000, HOST, units)).containsEntry(3L, 40_000L);
         assertThat(DraftAmounts.shareExclusions(120_000, HOST, visitors, units))
                 .isEqualTo(Map.of(1L, more, HOST, more, 4L, more, 5L, more));
+    }
+
+    @Test
+    @DisplayName("0몫 2명이 있는 6명의 총액이 120,007원과 120,008원을 오가면, 금액이 그대로인 5명도 동의할 내용이 달라져 전원이 대상이다")
+    void includesMembersWhoseConsentChanged() {
+        Map<Long, Integer> visitors = Map.of(1L, 1, HOST, 3, 3L, 1, 4L, 1, 5L, 1, 6L, 1);
+        Map<Long, Integer> units = Map.of(1L, 1, HOST, 1, 3L, 1, 4L, 1, 5L, 1, 6L, 1);
+        Draft before = new Draft(120_007, visitors, units);
+        Draft after = new Draft(120_008, visitors, units);
+
+        // 낼 금액만 비교하면 나머지를 내는 예약자뿐이다. 다른 5명은 20,001원 그대로다
+        assertThat(DraftAmounts.changedMembers(120_007, 120_008, HOST, units)).containsExactly(HOST);
+        assertThat(DraftAmounts.membersToReconfirm(HOST, before, after)).containsExactly(1L, HOST, 3L, 4L, 5L, 6L);
+        assertThat(DraftAmounts.membersToReconfirm(HOST, after, before)).containsExactly(1L, HOST, 3L, 4L, 5L, 6L);
+    }
+
+    @Test
+    @DisplayName("전후 금액이 2원과 6원으로 같아도 분담에서 뺀 사람이 3명에서 4명이 되면 이유가 달라져 대상이다")
+    void includesMemberWhenOnlyReasonChanged() {
+        Map<Long, Integer> units = Map.of(1L, 1, HOST, 1);
+        assertThat(DraftAmounts.membersToReconfirm(HOST, new Draft(12, Map.of(1L, 1, HOST, 4), units),
+                new Draft(12, Map.of(1L, 1, HOST, 5), units))).containsExactly(1L);
+    }
+
+    @Test
+    @DisplayName("동의가 필요 없어지기만 하면 대상이 아니고, 다시 필요해지면 대상이다")
+    void includesMemberOnlyWhenConsentIsNeeded() {
+        Map<Long, Integer> units = Map.of(1L, 1, HOST, 1, 3L, 1);
+        Draft excluded = new Draft(60_000, Map.of(1L, 1, HOST, 3, 3L, 1), units);
+        Draft alone = new Draft(60_000, units, units);
+
+        assertThat(DraftAmounts.membersToReconfirm(HOST, excluded, alone)).isEmpty();
+        // 동반인을 데려온 예약자는 36,000원 대신 20,000원을 내 동의할 것이 없다
+        assertThat(DraftAmounts.membersToReconfirm(HOST, alone, excluded)).containsExactly(1L, 3L);
+    }
+
+    @Test
+    @DisplayName("혼자 128,000원을 내도 1몫에서 8몫이 되면 대상이고, 총액 1원 차이로 금액이 그대로인 사람은 대상이 아니다")
+    void includesMemberWhoseUnitsChanged() {
+        assertThat(DraftAmounts.membersToReconfirm(HOST, new Draft(128_000, Map.of(HOST, 1), Map.of(HOST, 1)),
+                new Draft(128_000, Map.of(HOST, 8), Map.of(HOST, 8)))).containsExactly(HOST);
+
+        Map<Long, Integer> six = Map.of(1L, 1, HOST, 1, 3L, 1, 4L, 1, 5L, 1, 6L, 1);
+        assertThat(DraftAmounts.membersToReconfirm(HOST, new Draft(120_007, six, six),
+                new Draft(120_008, six, six))).containsExactly(HOST);
+    }
+
+    @Test
+    @DisplayName("새로 들어온 회원은 넣지 않는다. 5원을 내는 두 사람 사이에 한 명이 들어오면 3원 그대로인 예약자도 대상이다")
+    void comparesOnlyMembersOnBothSides() {
+        Draft before = new Draft(5, Map.of(1L, 3, HOST, 1), Map.of(1L, 1, HOST, 1));
+        Draft after = new Draft(5, Map.of(1L, 3, HOST, 1, 3L, 1), Map.of(1L, 1, HOST, 1, 3L, 1));
+
+        assertThat(DraftAmounts.split(5, HOST, before.unitsByMember())).containsEntry(HOST, 3L);
+        assertThat(DraftAmounts.split(5, HOST, after.unitsByMember())).containsEntry(HOST, 3L);
+        assertThat(DraftAmounts.membersToReconfirm(HOST, before, after)).containsExactly(1L, HOST);
     }
 
     @Test

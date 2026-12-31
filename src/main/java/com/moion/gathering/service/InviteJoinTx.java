@@ -1,6 +1,7 @@
 package com.moion.gathering.service;
 
-import com.moion.gathering.domain.ShareCalculator;
+import com.moion.gathering.domain.DraftAmounts;
+import com.moion.gathering.domain.DraftAmounts.Draft;
 import com.moion.gathering.dto.InviteJoinResponse;
 import com.moion.gathering.repository.CartRepository;
 import com.moion.gathering.repository.GatheringRepository;
@@ -109,10 +110,13 @@ public class InviteJoinTx {
             throw new BusinessException(ErrorCode.PARTY_SIZE_OUT_OF_RANGE);
         }
 
-        // 6. 참여, 금액이 바뀐 사람의 재확인, 분담안(주문 내용) 버전을 함께 저장한다. 하나라도 실패하면 모두 되돌린다
+        // 6. 저장하기 전에 담긴 메뉴의 단가를 잡아 두고 합계를 읽는다. 나누는 동안 가격이 바뀌지 않는다
+        long total = carts.lockAndReadCurrentTotal(gatheringId, store.id());
+
+        // 7. 참여, 다시 확인할 사람의 기준, 분담안(주문 내용) 버전을 함께 저장한다. 하나라도 실패하면 모두 되돌린다
         int newRevision = Math.incrementExact(gathering.draftRevision());
         saveParticipation(gathering, memberId, newRevision, now.truncatedTo(ChronoUnit.MICROS));
-        List<Long> changed = membersWithChangedAmount(gathering, current, memberId);
+        List<Long> changed = membersToReconfirm(gathering, current, memberId, total);
         if (!changed.isEmpty()) {
             participations.requireReconfirm(gatheringId, changed, newRevision);
         }
@@ -146,19 +150,19 @@ public class InviteJoinTx {
         participations.reactivate(past.get().id(), gathering.timeSlotId(), newRevision, distinct);
     }
 
-    // 같은 장바구니를 참여 전 몫과 참여 후 몫으로 나눠, 본인 금액이 달라진 기존 참여자만 고른다
-    private List<Long> membersWithChangedAmount(LockedGathering gathering, List<CurrentMember> current,
-                                                long newMemberId) {
-        long total = carts.currentTotal(gathering.id(), store.id());
+    // 같은 합계를 참여 전 명단과 참여 후 명단으로 나눠, 다시 확인받을 기존 참여자를 고른다. 새 참여자는 1명, 1몫이다
+    private static List<Long> membersToReconfirm(LockedGathering gathering, List<CurrentMember> current,
+                                                 long newMemberId, long total) {
+        Map<Long, Integer> visitors = new HashMap<>();
         Map<Long, Integer> units = new HashMap<>();
-        current.forEach(member -> units.put(member.memberId(), member.shareUnits()));
-        Map<Long, Long> before = ShareCalculator.split(total, gathering.hostMemberId(), units);
+        for (CurrentMember member : current) {
+            visitors.put(member.memberId(), member.visitorCount());
+            units.put(member.memberId(), member.shareUnits());
+        }
+        Draft before = new Draft(total, Map.copyOf(visitors), Map.copyOf(units));
+        visitors.put(newMemberId, 1);
         units.put(newMemberId, 1);
-        Map<Long, Long> after = ShareCalculator.split(total, gathering.hostMemberId(), units);
-        return before.keySet().stream()
-                .filter(memberId -> !before.get(memberId).equals(after.get(memberId)))
-                .sorted()
-                .toList();
+        return DraftAmounts.membersToReconfirm(gathering.hostMemberId(), before, new Draft(total, visitors, units));
     }
 
     // 참여 행의 회차가 모임과 다르면 데이터가 잘못된 것이다. 일부를 빼고 세지 않고 멈춘다

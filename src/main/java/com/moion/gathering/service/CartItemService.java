@@ -1,6 +1,7 @@
 package com.moion.gathering.service;
 
 import com.moion.gathering.domain.DraftAmounts;
+import com.moion.gathering.domain.DraftAmounts.Draft;
 import com.moion.gathering.dto.CartItemQuantityResponse;
 import com.moion.gathering.dto.CartItemRemovalResponse;
 import com.moion.gathering.repository.CartRepository;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-// 공동 장바구니 편집. 메뉴, 금액이 바뀐 사람의 재확인 기준, 분담안(주문 내용) 버전을 함께 저장한다
+// 공동 장바구니 편집. 메뉴, 다시 확인할 사람의 재확인 기준, 분담안(주문 내용) 버전을 함께 저장한다
 @Service
 public class CartItemService {
 
@@ -114,12 +115,13 @@ public class CartItemService {
         return total;
     }
 
-    // 본인 금액이 달라진 사람만 새 버전부터 다시 확인하게 하고, 분담안(주문 내용) 버전을 1 올린다
+    // 금액이나 동의할 내용이 달라진 사람만 새 버전부터 다시 확인하게 하고, 분담안(주문 내용) 버전을 1 올린다
     private int saveNewDraft(EditingGathering editing, long oldTotal, long newTotal) {
         LockedGathering gathering = editing.gathering();
         int newRevision = Math.incrementExact(gathering.draftRevision());
-        List<Long> changed = DraftAmounts.changedMembers(
-                oldTotal, newTotal, gathering.hostMemberId(), editing.unitsByMember());
+        List<Long> changed = DraftAmounts.membersToReconfirm(gathering.hostMemberId(),
+                new Draft(oldTotal, editing.visitorsByMember(), editing.unitsByMember()),
+                new Draft(newTotal, editing.visitorsByMember(), editing.unitsByMember()));
         if (!changed.isEmpty()) {
             participations.requireReconfirm(gathering.id(), changed, newRevision);
         }
