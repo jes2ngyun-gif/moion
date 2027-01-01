@@ -243,7 +243,7 @@ class CartItemServiceTest {
 
     private void locked(String status, int draftRevision) {
         when(gatherings.lockById(GATHERING)).thenReturn(Optional.of(
-                new LockedGathering(GATHERING, HOST, SLOT, status, draftRevision, null)));
+                new LockedGathering(GATHERING, HOST, SLOT, status, draftRevision, 1, null)));
     }
 
     private static Optional<AccessibleGathering> accessible() {

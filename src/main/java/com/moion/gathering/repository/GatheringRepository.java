@@ -67,7 +67,7 @@ public class GatheringRepository {
     // 모임 행을 잠근다. 인원·메뉴·링크를 바꾸는 요청은 모두 이 행을 먼저 잠가 한 줄로 선다
     public Optional<LockedGathering> lockById(long gatheringId) {
         return jdbc.sql("""
-                SELECT id, host_member_id, time_slot_id, status, draft_revision, closed_at
+                SELECT id, host_member_id, time_slot_id, status, draft_revision, next_version, closed_at
                 FROM gathering
                 WHERE id = :g
                 FOR UPDATE
@@ -79,6 +79,7 @@ public class GatheringRepository {
                         rs.getLong("time_slot_id"),
                         rs.getString("status"),
                         rs.getInt("draft_revision"),
+                        rs.getInt("next_version"),
                         rs.getObject("closed_at", LocalDateTime.class)))
                 .optional();
     }
@@ -124,8 +125,9 @@ public class GatheringRepository {
     }
 
     // 잠근 시점의 모임. 종료된 모임과 메뉴를 확정한 모임을 구분한다
+    // nextVersion은 다음에 발행할 주문서 번호다. 분담안(주문 내용) 버전과 따로 오른다
     public record LockedGathering(long id, long hostMemberId, long timeSlotId, String status, int draftRevision,
-                                  LocalDateTime closedAt) {
+                                  int nextVersion, LocalDateTime closedAt) {
 
         public boolean isEditing() {
             return !isClosed() && "EDITING".equals(status);

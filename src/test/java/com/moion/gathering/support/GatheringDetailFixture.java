@@ -28,11 +28,16 @@ public class GatheringDetailFixture {
     }
 
     public long join(long gatheringId, long memberId, long slotId, LocalDateTime joinedAt) {
+        return join(gatheringId, memberId, slotId, joinedAt, slotId);
+    }
+
+    // activeSlotId를 null로 넣으면 같은 회차 중복을 막는 유일 키를 피한 비정상 참여가 된다
+    public long join(long gatheringId, long memberId, long slotId, LocalDateTime joinedAt, Long activeSlotId) {
         return insert("""
                 INSERT INTO participant
                     (gathering_id, member_id, time_slot_id, status, reconfirm_from_revision, joined_at, active_slot_id)
                 VALUES (?, ?, ?, 'JOINED', 1, ?, ?)
-                """, gatheringId, memberId, slotId, joinedAt, slotId);
+                """, gatheringId, memberId, slotId, joinedAt, activeSlotId);
     }
 
     // status는 LEFT(나감) 또는 KICKED(내보냄)
@@ -165,9 +170,27 @@ public class GatheringDetailFixture {
                 """, storeRequestId, orderSheetId, visitorCount);
     }
 
+    // 업무 사건 한 건. 매장 요청과 이어지지 않은 사건이면 storeRequestId는 null이다
+    public long event(String type, String key, long gatheringId, Long storeRequestId) {
+        return insert("""
+                INSERT INTO business_event (event_type, dedup_key, gathering_id, store_request_id, recorded_at)
+                VALUES (?, ?, ?, ?, NOW(6))
+                """, type, key, gatheringId, storeRequestId);
+    }
+
     // 자식부터 지운다. 참여·링크·모임은 GatheringFixture가 이 뒤에 지운다
+    // 알림과 업무함은 외래 키 없이 번호로만 이어져 있다. 가리키는 사건과 요청이 남아 있을 때 먼저 지운다
     public void cleanUp() {
         String sheets = "(SELECT id FROM order_sheet WHERE gathering_id = ?)";
+        for (long id : gatherings) {
+            jdbc.update("""
+                    DELETE FROM notification
+                    WHERE source_type = 'EVENT' AND source_id IN (SELECT id FROM business_event WHERE gathering_id = ?)
+                    """, id);
+            jdbc.update("DELETE FROM store_inbox WHERE source_type = 'STORE_REQUEST' AND source_id IN "
+                    + "(SELECT id FROM store_request WHERE order_sheet_id IN " + sheets + ")", id);
+            jdbc.update("DELETE FROM business_event WHERE gathering_id = ?", id);
+        }
         for (long id : gatherings) {
             jdbc.update("DELETE FROM reservation WHERE order_sheet_id IN " + sheets, id);
             jdbc.update("DELETE FROM store_request WHERE order_sheet_id IN " + sheets, id);
