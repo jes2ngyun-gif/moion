@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-// 오류 응답 JSON의 키 집합. details는 같은 회차 중복 참여에만 나온다
+// 오류 응답 JSON의 키 집합. details는 추가 안내가 있는 오류에만 나온다
 class ApiErrorResponseTest {
 
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-12-18T12:00:00+09:00");
@@ -45,6 +45,44 @@ class ApiErrorResponseTest {
         assertThat(body.path("errors").isEmpty()).isTrue();
         assertThat(body.path("details").propertyNames()).containsExactly("conflictingGatheringId");
         assertThat(body.path("details").path("conflictingGatheringId").asLong()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("결제할 수 없는 금액은 회원 ID와 최소 금액을 담는다. 최소 금액을 모르면 키를 빼지 않고 null로 준다")
+    void keepsUnknownMinimumAsNull() {
+        JsonNode body = json.valueToTree(ApiErrorResponse.withDetails(ErrorCode.PAYER_AMOUNT_TOO_LOW,
+                "직접 정한 문구", new ErrorDetails.PayerAmounts(List.of(42L, 43L), null), NOW));
+
+        assertThat(body.path("message").asString()).isEqualTo("직접 정한 문구");
+        assertThat(body.path("errors").isEmpty()).isTrue();
+        assertThat(body.path("details").toString())
+                .isEqualTo("{\"ineligibleMemberIds\":[42,43],\"minimumChargeAmount\":null}");
+    }
+
+    @Test
+    @DisplayName("충돌한 회원, 마지막 요청 가능 시각, 선주문할 수 없는 메뉴는 각각 정해진 키 하나만 담는다")
+    void writesOneKeyForEachDetail() {
+        JsonNode members = json.valueToTree(ApiErrorResponse.withDetails(ErrorCode.DUPLICATE_SLOT_PARTICIPATION,
+                "문구", new ErrorDetails.ConflictingMembers(List.of(43L, 46L)), NOW));
+        assertThat(members.path("details").toString()).isEqualTo("{\"conflictingMemberIds\":[43,46]}");
+
+        JsonNode window = json.valueToTree(ApiErrorResponse.withDetails(ErrorCode.REQUEST_WINDOW_CLOSED,
+                "문구", new ErrorDetails.RequestWindowEnd(NOW), NOW));
+        assertThat(window.path("details").propertyNames()).containsExactly("lastRequestAt");
+
+        JsonNode menus = json.valueToTree(ApiErrorResponse.withDetails(ErrorCode.MENU_NOT_PREORDERABLE,
+                "문구", new ErrorDetails.UnavailableMenus(List.of(new ErrorDetails.UnavailableMenu(8, "삼겹살 1인분"),
+                        new ErrorDetails.UnavailableMenu(12, "육회"))), NOW));
+        assertThat(menus.path("details").toString()).isEqualTo("{\"unavailableMenus\":"
+                + "[{\"menuId\":8,\"name\":\"삼겹살 1인분\"},{\"menuId\":12,\"name\":\"육회\"}]}");
+    }
+
+    @Test
+    @DisplayName("성공 코드는 따로 정하지 않으면 OK다")
+    void keepsDefaultSuccessCode() {
+        assertThat(ApiResponse.ok("조회했습니다.", 1)).isEqualTo(new ApiResponse<>(true, "OK", "조회했습니다.", 1));
+        assertThat(ApiResponse.success("STORE_REQUEST_CREATED", "접수했습니다.", 1).code())
+                .isEqualTo("STORE_REQUEST_CREATED");
     }
 
     @Test
