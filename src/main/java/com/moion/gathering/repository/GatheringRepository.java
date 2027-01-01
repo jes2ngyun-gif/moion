@@ -124,6 +124,27 @@ public class GatheringRepository {
         }
     }
 
+    // 매장에 요청하면서 편집을 잠그고 다음 주문서 번호를 하나 올린다. 분담안(주문 내용) 버전은 그대로 둔다
+    // 잠글 때 읽은 값이 모두 그대로일 때만 바꾼다
+    public void lockEditingForRequest(LockedGathering gathering) {
+        int updated = jdbc.sql("""
+                UPDATE gathering SET status = 'EDIT_LOCKED', next_version = :next
+                WHERE id = :g AND host_member_id = :host AND time_slot_id = :slot
+                  AND status = 'EDITING' AND closed_at IS NULL
+                  AND draft_revision = :revision AND next_version = :version
+                """)
+                .param("next", Math.incrementExact(gathering.nextVersion()))
+                .param("g", gathering.id())
+                .param("host", gathering.hostMemberId())
+                .param("slot", gathering.timeSlotId())
+                .param("revision", gathering.draftRevision())
+                .param("version", gathering.nextVersion())
+                .update();
+        if (updated != 1) {
+            throw new IllegalStateException("모임 편집을 잠그지 못했습니다. gatheringId=" + gathering.id());
+        }
+    }
+
     // 잠근 시점의 모임. 종료된 모임과 메뉴를 확정한 모임을 구분한다
     // nextVersion은 다음에 발행할 주문서 번호다. 분담안(주문 내용) 버전과 따로 오른다
     public record LockedGathering(long id, long hostMemberId, long timeSlotId, String status, int draftRevision,

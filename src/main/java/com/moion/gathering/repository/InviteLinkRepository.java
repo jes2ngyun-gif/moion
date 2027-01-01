@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Optional;
+import java.util.Set;
 
 // 초대 링크 행. 토큰은 현재 참여자가 다시 조회할 수 있게 원문으로 저장
 @Repository
@@ -110,6 +111,50 @@ public class InviteLinkRepository {
                 .single() == 1;
     }
 
+    // 매장에 요청하면 새 사람이 들어올 수 없게 유효한 링크를 닫는다. 이미 닫히거나 폐기된 링크는 종료 시각까지 그대로 둔다
+    // 토큰은 읽지 않는다
+    public void closeForConfirmation(long gatheringId, LocalDateTime closedAt) {
+        LinkState latest = jdbc.sql("""
+                SELECT id, status, ended_at
+                FROM invite_link
+                WHERE gathering_id = :g
+                ORDER BY version DESC
+                LIMIT 1
+                """)
+                .param("g", gatheringId)
+                .query((rs, rowNum) -> new LinkState(rs.getLong("id"), rs.getString("status"),
+                        rs.getObject("ended_at", LocalDateTime.class)))
+                .optional()
+                .orElseThrow(() -> new IllegalStateException("초대 링크 기록이 없습니다. gatheringId=" + gatheringId));
+
+        boolean open = "VALID".equals(latest.status()) && latest.endedAt() == null;
+        boolean closed = Set.of("CLOSED_BY_CONFIRM", "REVOKED").contains(latest.status()) && latest.endedAt() != null;
+        if (!open && !closed) {
+            throw new IllegalStateException("초대 링크 상태가 올바르지 않습니다. gatheringId=" + gatheringId);
+        }
+        if (open) {
+            int updated = jdbc.sql("""
+                    UPDATE invite_link SET status = 'CLOSED_BY_CONFIRM', ended_at = :t
+                    WHERE id = :link AND gathering_id = :g AND status = 'VALID' AND ended_at IS NULL
+                    """)
+                    .param("t", closedAt)
+                    .param("link", latest.id())
+                    .param("g", gatheringId)
+                    .update();
+            if (updated != 1) {
+                throw new IllegalStateException("초대 링크를 닫지 못했습니다. gatheringId=" + gatheringId);
+            }
+        }
+        // 최신이 아닌 링크가 유효한 채로 남아 있으면 그 링크로 계속 들어올 수 있다
+        int stillOpen = jdbc.sql("SELECT COUNT(*) FROM invite_link WHERE active_gathering_id = :g")
+                .param("g", gatheringId)
+                .query(Integer.class)
+                .single();
+        if (stillOpen != 0) {
+            throw new IllegalStateException("닫히지 않은 초대 링크가 있습니다. gatheringId=" + gatheringId);
+        }
+    }
+
     private static int errorCodeOf(Throwable exception) {
         Throwable cause = exception;
         while (cause != null) {
@@ -119,6 +164,9 @@ public class InviteLinkRepository {
             cause = cause.getCause();
         }
         return 0;
+    }
+
+    private record LinkState(long id, String status, LocalDateTime endedAt) {
     }
 
     public record OpenInvite(long gatheringId, long timeSlotId, LocalDateTime startsAt,

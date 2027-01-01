@@ -3,6 +3,7 @@ package com.moion.gathering.repository;
 import com.moion.timeslot.domain.RequestWindow;
 import org.flywaydb.core.api.logging.ProgressBar.Progress;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -128,6 +129,26 @@ public class StoreRequestRepository {
                         rs.getInt("min_party"),
                         rs.getInt("max_party")))
                 .optional();
+    }
+
+    // 응답을 기다리는 요청. 주문서 한 장에 요청은 한 건뿐이다(store_request_u1)
+    public long insertPending(long orderSheetId, LocalDateTime requestedAt, LocalDateTime responseDeadline) {
+        var keys = new GeneratedKeyHolder();
+        int inserted = jdbc.sql("""
+                INSERT INTO store_request
+                    (order_sheet_id, requested_at, response_deadline, result,
+                     responded_at, responded_by, reject_reason)
+                VALUES (:o, :t, :deadline, 'PENDING', NULL, NULL, NULL)
+                """)
+                .param("o", orderSheetId)
+                .param("t", requestedAt)
+                .param("deadline", responseDeadline)
+                .update(keys);
+        Number id = keys.getKey();
+        if (inserted != 1 || id == null || id.longValue() <= 0) {
+            throw new IllegalStateException("매장 요청을 저장하지 못했습니다. orderSheetId=" + orderSheetId);
+        }
+        return id.longValue();
     }
 
     // 접수 기록과 거기에 연결된 요청·주문서·회차. 연결이 끊긴 곳은 null이다
