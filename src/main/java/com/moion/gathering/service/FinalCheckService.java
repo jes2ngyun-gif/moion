@@ -86,7 +86,7 @@ public class FinalCheckService {
         // 3. 저장된 확인이 지금 내용과 같은지 한 명씩 대조한다
         boolean isHost = hostId == memberId;
         List<MemberConfirmation> rows = confirmations.findLatest(gatheringId, gathering.draftRevision(), isHost);
-        requireSameMembers(current, rows, gatheringId);
+        CurrentRoster.requireSameMembers(current, rows, gatheringId);
         boolean myConfirmed = false;
         List<Participant> participants = new ArrayList<>();
         List<Long> ineligibleMemberIds = new ArrayList<>();
@@ -115,16 +115,6 @@ public class FinalCheckService {
                 refundTerms(myAmount), NOTICE, isChargeable(myAmount),
                 ConfirmationPolicy.MINIMUM_CHARGE_AMOUNT,
                 isHost ? participants : null, isHost ? ineligibleMemberIds : null);
-    }
-
-    // 명단과 확인 기록은 따로 읽는다. 두 목록의 사람이 다르면 누군가를 빠뜨린 채 보여 주지 않고 멈춘다
-    private static void requireSameMembers(List<CurrentMember> current, List<MemberConfirmation> rows,
-                                           long gatheringId) {
-        List<Long> expected = current.stream().map(CurrentMember::memberId).toList();
-        List<Long> actual = rows.stream().map(MemberConfirmation::memberId).toList();
-        if (!expected.equals(actual)) {
-            throw new IllegalStateException("참여 명단과 확인 기록의 회원이 다릅니다. gatheringId=" + gatheringId);
-        }
     }
 
     private static RefundTerms refundTerms(long amount) {

@@ -75,7 +75,7 @@ class CartItemServiceTest {
         when(participations.findCurrentMembers(GATHERING)).thenReturn(List.of(joined(1, HOST), joined(2, ME)));
         when(carts.findQuantities(GATHERING)).thenReturn(Map.of(MENU, 5));
         when(carts.lockMenus(anyCollection())).thenReturn(List.of(
-                new MenuRow(MENU, STORE, 20_000, "ON_SALE", true, false)));
+                new MenuRow(MENU, STORE, "고기", 20_000, "ON_SALE", true, false)));
     }
 
     @Test
@@ -116,7 +116,7 @@ class CartItemServiceTest {
     void raisesOnlyRevisionWhenAmountsStay() {
         when(carts.findQuantities(GATHERING)).thenReturn(Map.of());
         when(carts.lockMenus(anyCollection())).thenReturn(List.of(
-                new MenuRow(MENU, STORE, 0, "ON_SALE", true, false)));
+                new MenuRow(MENU, STORE, "고기", 0, "ON_SALE", true, false)));
 
         assertThat(service.changeQuantity(ME, GATHERING, MENU, 1, 7).draftRevision()).isEqualTo(8);
 
@@ -177,7 +177,7 @@ class CartItemServiceTest {
     @DisplayName("뺄 때도 메뉴를 잠근 뒤 지우고, 판매가 중지된 메뉴도 막지 않으며, 기준과 버전을 마지막에 올린다")
     void locksThenDeletes() {
         when(carts.lockMenus(anyCollection())).thenReturn(List.of(
-                new MenuRow(MENU, STORE, 20_000, "SOLD_OUT", false, false)));
+                new MenuRow(MENU, STORE, "고기", 20_000, "SOLD_OUT", false, false)));
         when(carts.currentTotal(GATHERING, STORE)).thenReturn(110_000L, 10_000L);
 
         CartItemRemovalResponse response = service.removeItem(ME, GATHERING, MENU, 7);

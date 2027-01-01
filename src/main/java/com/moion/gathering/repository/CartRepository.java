@@ -58,7 +58,7 @@ public class CartRepository {
     // FOR SHARE는 읽는 쪽끼리는 막지 않아서, 다른 모임도 같은 메뉴를 동시에 담을 수 있다
     public List<MenuRow> lockMenus(Collection<Long> menuIds) {
         return jdbc.sql("""
-                SELECT id, store_id, price, status, is_preorderable, is_alcohol
+                SELECT id, store_id, name, price, status, is_preorderable, is_alcohol
                 FROM menu
                 WHERE id IN (:ids)
                 ORDER BY id
@@ -68,6 +68,7 @@ public class CartRepository {
                 .query((rs, rowNum) -> new MenuRow(
                         rs.getLong("id"),
                         rs.getLong("store_id"),
+                        rs.getString("name"),
                         rs.getLong("price"),
                         rs.getString("status"),
                         rs.getBoolean("is_preorderable"),
@@ -139,7 +140,8 @@ public class CartRepository {
         }
     }
 
-    public record MenuRow(long id, long storeId, long price, String status, boolean preorderable, boolean alcohol) {
+    public record MenuRow(long id, long storeId, String name, long price, String status, boolean preorderable,
+                          boolean alcohol) {
 
         // 모임 상세의 메뉴 목록과 같은 조건이다: 판매 중이고 선주문할 수 있으며 주류가 아니다
         public boolean isOrderable() {
