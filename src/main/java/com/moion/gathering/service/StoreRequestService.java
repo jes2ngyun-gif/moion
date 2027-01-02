@@ -133,7 +133,7 @@ public class StoreRequestService {
         if (!window.isRequestableAt(now)) {
             return new StoreRequestResult.WindowClosed(window.lastRequestAt());
         }
-        // 자르기 전의 시각으로 마감을 판정하고, 저장할 때는 DB가 담을 수 잇는 마이크로초까지만 남긴다
+        // 자르기 전의 시각으로 마감을 판정하고, 저장할 때는 DB가 담을 수 있는 마이크로초까지만 남긴다
         LocalDateTime requestedAt = now.truncatedTo(ChronoUnit.MICROS);
 
         // 7. 주문할 수 없게 된 메뉴가 있으면 전부 알려 준다. 서버가 대신 빼면 각자 확인한 금액과 달라진다
@@ -250,7 +250,7 @@ public class StoreRequestService {
         orderSheets.verifyTotals(sheetId, gatheringId, new SheetTotals(draft.totalAmount(), draft.visitorCount(),
                 draft.shareCount(), draft.items().size(), draft.members().size()));
 
-        // 2. 매장 요청. 함께 모인 편집과 초대 링크를 닫느다
+        // 2. 매장 요청. 함께 모임 편집과 초대 링크를 닫는다
         LocalDateTime deadline = RequestWindow.responseDeadlineAt(requestedAt);
         long requestId = requests.insertPending(sheetId, requestedAt, deadline);
         gatherings.lockEditingForRequest(gathering);

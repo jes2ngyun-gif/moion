@@ -1,7 +1,5 @@
 package com.moion.timeslot.domain;
 
-import org.springframework.cglib.core.Local;
-
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

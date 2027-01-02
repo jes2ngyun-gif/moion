@@ -9,7 +9,6 @@ import com.moion.gathering.repository.ConfirmationRepository.MemberConfirmation;
 import com.moion.gathering.repository.GatheringRepository.LockedGathering;
 import com.moion.gathering.repository.ParticipationRepository.CurrentMember;
 import com.moion.global.api.ErrorDetails.UnavailableMenu;
-import org.springframework.security.core.parameters.P;
 
 import java.util.ArrayList;
 import java.util.HashMap;

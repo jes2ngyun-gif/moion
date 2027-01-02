@@ -1,7 +1,6 @@
 package com.moion.gathering.repository;
 
 import com.moion.timeslot.domain.RequestWindow;
-import org.flywaydb.core.api.logging.ProgressBar.Progress;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
