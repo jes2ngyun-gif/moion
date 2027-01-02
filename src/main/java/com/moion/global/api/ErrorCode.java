@@ -20,11 +20,13 @@ public enum ErrorCode {
     DATE_OUT_OF_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "오늘부터 30일 뒤까지의 날짜를 선택해 주세요."),
     // 없는 회차와 다른 매장의 회차를 구분하지 않는다
     TIME_SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "선택한 회차를 찾을 수 없습니다."),
-    // 본인이 같은 회차의 진행 중 모임에 이미 속해 있다. 응답의 details로 그 모임 ID를 알려 준다
+    // 모임 생성·참여: 본인이 같은 회차의 진행 중 모임에 이미 속해 있다. details로 그 모임 ID를 알려 준다
+    // 매장 수락 요청: 참여자 중 그런 사람이 있다. details로 이 모임의 회원 ID만 알려 준다
     DUPLICATE_SLOT_PARTICIPATION(HttpStatus.CONFLICT, "같은 회차에 이미 참여 중인 모임이 있습니다."),
     // 예약 가능 기간 밖이거나 회차의 마지막 요청 가능 시각이 지났다
     REQUEST_WINDOW_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "이 회차는 지금 모임을 만들거나 참여할 수 없습니다."),
-    // 없는 모임, 종료된 모임, 지금 참여 중이 아닌 모임을 구분하지 않는다. 모임이 있는지도 알려 주지 않는다
+    // 없는 모임, 지금 참여 중이 아닌 모임을 구분하지 않는다. 모임이 있는지도 알려 주지 않는다
+    // 종료된 모임도 같다. 매장 수락 요청만 참여 기록이 남은 예약자에게 예전 요청의 결과를 보여 준다
     GATHERING_NOT_FOUND(HttpStatus.NOT_FOUND, "모임을 찾을 수 없습니다."),
     // 틀린 토큰, 교체·폐기된 링크, 마감, 차단을 구분하지 않는다. 왜 못 쓰는지 알려 주지 않는다
     INVITE_UNAVAILABLE(HttpStatus.NOT_FOUND, "사용할 수 없는 초대 링크입니다."),
@@ -46,6 +48,16 @@ public enum ErrorCode {
     CONSENT_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "동반인 분담 제외로 늘어난 금액에 동의해 주세요."),
     // 동반인의 몫은 함께 내면 1, 분담에서 빼면 0이다. 그 밖의 정수를 보냈다
     INVALID_SHARE_UNITS(HttpStatus.UNPROCESSABLE_CONTENT, "동반인의 분담 몫은 0 또는 1로 입력해 주세요."),
+    // 이 모임의 참여자이지만 예약자가 아니다
+    NOT_GATHERING_HOST(HttpStatus.FORBIDDEN, "예약자만 매장에 수락을 요청할 수 있습니다."),
+    // 응답을 기다리는 요청이나 결제 대기·확정 예약이 이미 있다
+    ACTIVE_REQUEST_EXISTS(HttpStatus.CONFLICT, "이미 진행 중인 매장 요청이나 예약이 있습니다. 모임 상세를 확인해 주세요."),
+    // 지금 금액을 확인하지 않았거나 필요한 동의를 하지 않은 참여자가 있다
+    CONFIRMATION_INCOMPLETE(HttpStatus.CONFLICT, "금액 확인이나 동의를 마치지 않은 참여자가 있습니다. 최종 확인 화면에서 확인해 주세요."),
+    // 담은 메뉴가 하나도 없다. 0원짜리 메뉴만 담은 것과는 다르다
+    EMPTY_CART(HttpStatus.UNPROCESSABLE_CONTENT, "장바구니가 비어 있습니다. 메뉴를 담은 뒤 다시 요청해 주세요."),
+    // 0원이거나 결제사의 최소 금액보다 적게 내는 참여자가 있다
+    PAYER_AMOUNT_TOO_LOW(HttpStatus.UNPROCESSABLE_CONTENT, "메뉴나 인원을 조정한 뒤 다시 요청해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     // 코드마다 HTTP 상태와 사용자에게 보여 줄 문구를 함께 둔다. 응답을 만드는 쪽은 코드 하나만 넘기면 된다

@@ -124,6 +124,13 @@ class RequestWindowTest {
                 .doesNotThrowAnyException();
     }
 
+    @Test
+    @DisplayName("매장 응답 기한은 요청한 시각부터 60분이고 마이크로초까지 유지한다")
+    void addsSixtyMinutesForResponse() {
+        LocalDateTime requestedAt = TODAY.atTime(16, 0, 0, 123_456_000);
+        assertThat(RequestWindow.responseDeadlineAt(requestedAt)).isEqualTo(TODAY.atTime(17, 0, 0, 123_456_000));
+    }
+
     private static RequestWindow window(LocalDateTime startsAt) {
         return new RequestWindow(startsAt, OPEN, CLOSE);
     }

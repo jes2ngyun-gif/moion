@@ -55,7 +55,7 @@ class CompanionServiceTest {
     @BeforeEach
     void editableGathering() {
         when(guard.lock(ME, GATHERING, 7)).thenReturn(new EditingGathering(
-                new LockedGathering(GATHERING, HOST, SLOT, "EDITING", 7, null), MY_PARTICIPATION,
+                new LockedGathering(GATHERING, HOST, SLOT, "EDITING", 7, 1, null), MY_PARTICIPATION,
                 Map.of(HOST, 1, ME, 2), Map.of(HOST, 1, ME, 2)));
         when(gatherings.findJoinSlot(STORE, SLOT)).thenReturn(Optional.of(new JoinSlot(
                 LocalDate.of(2026, 12, 20).atTime(19, 0), LocalTime.of(11, 0), LocalTime.of(23, 0), 4)));

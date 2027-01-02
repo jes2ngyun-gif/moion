@@ -69,7 +69,7 @@ class InviteJoinServiceTest {
         when(members.existsByIdAndStatus(ME, MemberStatus.ACTIVE)).thenReturn(true);
         when(inviteLinks.findGatheringId(TOKEN)).thenReturn(Optional.of(GATHERING));
         when(gatherings.lockById(GATHERING)).thenReturn(Optional.of(
-                new LockedGathering(GATHERING, HOST, SLOT, "EDITING", 7, null)));
+                new LockedGathering(GATHERING, HOST, SLOT, "EDITING", 7, 1, null)));
         when(participations.lockActiveMember(ME)).thenReturn(true);
         when(gatherings.findJoinSlot(STORE, SLOT)).thenReturn(Optional.of(
                 new JoinSlot(DAY.atTime(19, 0), LocalTime.of(11, 0), LocalTime.of(23, 0), 8)));
@@ -112,7 +112,7 @@ class InviteJoinServiceTest {
     void answersFirstReason() {
         clock.set(DAY.atTime(17, 0).plusNanos(1_000).atZone(SEOUL).toInstant());
         when(gatherings.lockById(GATHERING)).thenReturn(Optional.of(
-                new LockedGathering(GATHERING, HOST, SLOT, "EDIT_LOCKED", 7, null)));
+                new LockedGathering(GATHERING, HOST, SLOT, "EDIT_LOCKED", 7, 1, null)));
         when(participations.isBlocked(GATHERING, ME)).thenReturn(true);
         when(inviteLinks.isLatestValid(GATHERING, TOKEN)).thenReturn(false);
 
@@ -122,7 +122,7 @@ class InviteJoinServiceTest {
         when(participations.isBlocked(GATHERING, ME)).thenReturn(false);
         assertCode(ME, TOKEN, ErrorCode.GATHERING_NOT_EDITABLE);
         when(gatherings.lockById(GATHERING)).thenReturn(Optional.of(
-                new LockedGathering(GATHERING, HOST, SLOT, "EDITING", 7, null)));
+                new LockedGathering(GATHERING, HOST, SLOT, "EDITING", 7, 1, null)));
         assertCode(ME, TOKEN, ErrorCode.REQUEST_WINDOW_CLOSED);
         verify(participations, never()).insertJoined(anyLong(), anyLong(), anyLong(), anyInt(), any());
         verifyNoInteractions(carts);

@@ -40,6 +40,11 @@ public final class RequestWindow {
         return !date.isBefore(today) && !date.isAfter(today.plusDays(BOOKING_DAYS));
     }
 
+    // 매장이 응답해야 하는 기한. 이 시각과 같거나 늦은 응답은 만료로 본다
+    public static LocalDateTime responseDeadlineAt(LocalDateTime requestedAt) {
+        return requestedAt.plus(RESPONSE_WINDOW);
+    }
+
     // 회차별 최종 요청 가능 시각. 초대 참여 마감과 매장 수락 요청이 같은 값을 쓴다
     public LocalDateTime lastRequestAt() {
         LocalDate slotDate = startsAt.toLocalDate();

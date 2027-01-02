@@ -26,6 +26,37 @@ public class ParticipationRepository {
                 .isPresent();
     }
 
+    // 활성 회원 행을 공유로 잡는다. 처리하는 동안 탈퇴하지 못하게 하지만, 같은 행을 읽기만 하는 요청은 막지 않는다
+    // 매장 수락 요청은 참여자 전원에게 알림을 쓰고, 그때 DB가 받는 회원의 행도 공유로 잡는다
+    // 두 예약자가 서로의 모임에도 참여 중일 때 여기서 FOR UPDATE를 쓰면 상대의 행을 기다리다 교착에 빠진다
+    public boolean shareActiveMember(long memberId) {
+        return jdbc.sql("SELECT id FROM member WHERE id = :me AND status = 'ACTIVE' FOR SHARE")
+                .param("me", memberId)
+                .query(Long.class)
+                .optional()
+                .isPresent();
+    }
+
+    // 회원 중 같은 회차의 다른 진행 모임에도 참여 중인 사람. 결과는 회원 번호 오름차순이다
+    // 참여할 때 유일 키가 이미 막는다. active_slot_id가 잘못 비어 그 검사를 피한 행까지 찾으려고 모임의 회차로 비교한다
+    public List<Long> findConflictingMemberIds(long gatheringId, long slotId, List<Long> memberIds) {
+        return jdbc.sql("""
+                SELECT DISTINCT p.member_id
+                FROM participant p
+                JOIN gathering other ON other.id = p.gathering_id
+                WHERE p.member_id IN (:memberIds) AND p.gathering_id <> :g
+                  AND p.status = 'JOINED' AND p.left_at IS NULL
+                  AND other.time_slot_id = :slotId
+                  AND other.status IN ('EDITING', 'EDIT_LOCKED') AND other.closed_at IS NULL
+                ORDER BY p.member_id
+                """)
+                .param("memberIds", memberIds)
+                .param("g", gatheringId)
+                .param("slotId", slotId)
+                .query(Long.class)
+                .list();
+    }
+
     // 본인이 그 회차에서 참여 중인 진행 모임. 내 정보 조회와 같은 조건이다
     // 편집으로 돌아온 모임도 포함하고, 종료돼 활성 회차가 풀린 모임은 제외한다
     public Optional<Long> findActiveGatheringId(long memberId, long slotId) {

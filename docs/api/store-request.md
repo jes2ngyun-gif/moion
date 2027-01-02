@@ -60,6 +60,7 @@
 
 - 같은 모임·같은 draftRevision으로 이미 만든 요청이 있으면 새로 만들지 않고 그 요청을 돌려준다. `code`는 `STORE_REQUEST_ALREADY_CREATED`.
 - 모임이 이미 매장 응답 대기여도, 그 요청이 이후 거절·철회·만료로 끝났어도 같다. 현재 결과는 `requestStatus`로 보여 준다.
+- 결제 기한 만료로 모임이 종료되어도 참여 기록이 남아 있는 예약자는 같은 요청의 결과를 조회할 수 있다. 새 요청은 거부한다. 나간 회원과 내보낸 회원은 이전 결과도 조회할 수 없다.
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
@@ -79,6 +80,7 @@
 | --- | --- | --- |
 | 422 | `PAYER_AMOUNT_TOO_LOW` | 최종 청구액이 0원이거나 선택 채널에서 확인한 양수 하한보다 작은 회원이 있음. 새 주문서·요청·업무함 0건, 좌석 변화 0 |
 | 422 | `EMPTY_CART` | 주문서에 담을 품목이 없음 |
+| 422 | `MENU_NOT_PREORDERABLE` | 담아 둔 메뉴 중 판매 중이 아니거나, 선주문 대상에서 빠졌거나, 주류인 품목이 있음. 해당 메뉴를 모두 알려 주고, 품목은 그대로 두며 자동으로 빼지 않음. 주문서·요청·업무함·알림 0건, 좌석 변화 0 |
 | 401 | AUTH\_REQUIRED | 세션 없음 |
 | 403 | CSRF\_INVALID | CSRF 토큰 없음·불일치 |
 | 404 | `GATHERING_NOT_FOUND` | 모임이 없거나 현재 참여자가 아닌 계정. 두 경우 같은 응답 |
@@ -94,7 +96,7 @@
 ### 비즈니스 규칙
 
 1. 검사 순서
-   - ① 세션·CSRF → 모임 참여 관계(404) → 예약자 역할(403) → ② 모임 한 행 잠금 → ③ 같은 모임·같은 draftRevision의 기존 요청 조회(있으면 200, 모임 상태와 무관) → ④ 새 요청일 때만 모임 상태·진행 중 요청/예약·버전·같은 회차 중복·요청 가능 조건·인원 범위 → ⑤ 빈 장바구니·주문서 합계·회원별 최종 카드 청구액 검사 → ⑥ 전원 금액 확인·분담 제외 동의
+   - ① 세션·CSRF → 모임 참여 관계(404) → 예약자 역할(403) → ② 모임 한 행 잠금 → ③ 같은 모임·같은 draftRevision의 기존 요청 조회(있으면 200, 모임 상태와 무관) → ④ 새 요청일 때만 모임 상태·진행 중 요청/예약·버전·같은 회차 중복·요청 가능 조건·인원 범위 → ⑤ 빈 장바구니·선주문할 수 없는 메뉴·주문서 합계·회원별 최종 카드 청구액 검사 → ⑥ 전원 금액 확인·분담 제외 동의
    - ③을 ④보다 먼저 둬야, 성공 응답이 끊긴 뒤 다시 보낸 같은 요청이 409가 아니라 200을 받는다.
 2. 성공 시 한 트랜잭션에 저장
    - 주문서(새 버전, 품목 사본, 결제자별 몫과 각자의 확인 기록)
@@ -135,10 +137,16 @@
 
 - 새 요청 성공 시 `STORE_REQUEST_CREATED:{gatheringId}:{draftRevision}`와 생성한 `storeRequestId`를 같은 트랜잭션에 보존한다. `business_event.dedup_key`와 `store_request_id`로 옛 요청을 찾는다. 확인 알림의 사건 키는 별개다. 주문서 발행 순번은 분담안(주문 내용) 버전과 독립적이다.
 - `DUPLICATE_SLOT_PARTICIPATION`이면 현재 모임의 충돌 참여자 ID만 안내한다. 새 요청의 금액 검사에서는 서버 단가로 재계산하고, 이미 확정된 주문서는 당시 단가를 유지한다. 금액·회차·부담 증가 사유가 바뀌면 해당 확인과 동의의 유효성을 다시 검사한다.
+- `REQUEST_WINDOW_CLOSED`이면 `details.lastRequestAt`으로 이 회차의 마지막 요청 가능 시각을 안내한다. 회차 목록의 `lastRequestAt`과 같은 값이다.
+- 충돌 참여자 ID는 `details.conflictingMemberIds`에 오름차순으로 담는다. `CONFIRMATION_INCOMPLETE`에는 `details`가 없다. 예약자는 최종 확인 화면에서 최신 명단을 다시 본다.
+- `MENU_NOT_PREORDERABLE`이면 `details.unavailableMenus`에 선주문할 수 없게 된 메뉴의 번호와 이름을 번호 오름차순으로 모두 담는다. 모임 상세의 `menus`에는 선주문할 수 있는 메뉴만 있어 번호만으로는 이름을 보여 줄 수 없다. 이 API에서만 전용 문구와 `details`를 쓰고, 장바구니 수량 지정(3-1)의 같은 오류 코드는 기존 응답을 유지한다. 같은 요청의 재시도는 메뉴 검사보다 먼저 조회하므로, 접수한 뒤 품절돼도 200과 기존 결과다.
 - 하한을 확인하지 못한 채널은 `minimumChargeAmount:null`이다. 숫자를 임의로 채우지 않는다. 거부 응답은 예약자에게 조정할 참여자를 안내한다.
 
 ```json
 {"success":false,"code":"PAYER_AMOUNT_TOO_LOW","message":"메뉴나 인원을 조정한 뒤 다시 요청해 주세요.","errors":[],"details":{"ineligibleMemberIds":[43],"minimumChargeAmount":null},"timestamp":"2026-11-28T16:00:00+09:00"}
+{"success":false,"code":"DUPLICATE_SLOT_PARTICIPATION","message":"같은 회차의 다른 모임에 참여 중인 사람이 있습니다.","errors":[],"details":{"conflictingMemberIds":[43,46]},"timestamp":"2026-11-28T16:00:00+09:00"}
+{"success":false,"code":"REQUEST_WINDOW_CLOSED","message":"지금은 이 회차에 수락을 요청할 수 없습니다. 마지막 요청 가능 시각을 확인해 주세요.","errors":[],"details":{"lastRequestAt":"2026-11-27T22:00:00+09:00"},"timestamp":"2026-11-28T09:30:00+09:00"}
+{"success":false,"code":"MENU_NOT_PREORDERABLE","message":"선주문할 수 없는 메뉴가 있습니다. 장바구니에서 해당 메뉴를 확인해 주세요.","errors":[],"details":{"unavailableMenus":[{"menuId":8,"name":"삼겹살 1인분"},{"menuId":12,"name":"육회"}]},"timestamp":"2027-01-01T16:00:00+09:00"}
 ```
 
 <a id="api-4-2"></a>

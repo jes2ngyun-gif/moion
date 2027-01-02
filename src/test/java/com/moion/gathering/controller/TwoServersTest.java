@@ -8,6 +8,8 @@ import com.moion.member.support.BrowserSession;
 import com.moion.member.support.BrowserSession.Result;
 import com.moion.member.support.SignupTestConfiguration;
 import com.zaxxer.hikari.HikariDataSource;
+
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -115,6 +117,60 @@ class TwoServersTest extends CartItemTestSupport {
                 }
             }
         }
+    }
+
+    @Test
+    @DisplayName("서버 두 대에 매장 요청을 동시에 보내도 요청은 한 건이다. 재시작한 서버도 같은 요청을 돌려준다")
+    void issuesOneStoreRequestAcrossServers() throws Exception {
+        List<Long> requested = new ArrayList<>();
+        User lastHost = null;
+        try (ConfigurableApplicationContext second = startSecondServer()) {
+            for (int round = 0; round < ROUNDS; round++) {
+                User host = user("servers-request-host-" + round);
+                User guest = user("servers-request-guest-" + round);
+                Invite invite = create(host, slot);
+                long gathering = invite.gatheringId();
+                join(guest, invite.token());
+                put(host, gathering, meat(20_000), 2, 2);
+                confirmAmount(host, gathering, 3, 20_000, false);
+                confirmAmount(guest, gathering, 3, 20_000, false);
+                BrowserSession hostOnSecond = login(second, host);
+                // 두 번째 앱은 시계도 따로 가진다. 요청 가능한 같은 시각으로 맞춘다
+                second.getBean(com.moion.member.supprot.MutableClock.class).set(clock.instant());
+
+                List<Result> results = together(() -> requestStore(host.browser(), gathering),
+                        () -> requestStore(hostOnSecond, gathering));
+
+                assertThat(results).extracting(Result::status).containsExactlyInAnyOrder(200, 201);
+                assertThat(results.get(0).body().path("data")).isEqualTo(results.get(1).body().path("data"));
+                assertThat(count("order_sheet WHERE gathering_id = ?", gathering)).isEqualTo(1);
+                assertThat(count("business_event WHERE gathering_id = ?", gathering)).isEqualTo(1);
+                assertThat(count("""
+                        notification WHERE source_type = 'EVENT' AND source_id IN
+                            (SELECT id FROM business_event WHERE gathering_id = ?)
+                        """, gathering)).isEqualTo(2);
+                requested.add(gathering);
+                lastHost = host;
+            }
+        }
+
+        long last = requested.get(ROUNDS - 1);
+        String before = fullState(last);
+        try (ConfigurableApplicationContext restarted = startSecondServer()) {
+            Result again = requestStore(login(restarted, lastHost), last);
+            assertThat(again.status()).isEqualTo(200);
+            assertThat(again.body().path("data")).isEqualTo(requestStore(lastHost.browser(), last).body().path("data"));
+        }
+        assertThat(fullState(last)).isEqualTo(before);
+    }
+
+    private static Result requestStore(BrowserSession browser, long gatheringId) {
+        return browser.postWithToken("/api/gatherings/" + gatheringId + "/store-requests", "{\"draftRevision\":3}",
+                browser.csrfToken());
+    }
+
+    private int count(String fromAndWhere, long gatheringId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + fromAndWhere, Integer.class, gatheringId);
     }
 
     // 첫 번째 서버가 쓰는 DB 주소를 그대로 넘긴다. 포트 0은 비어 있는 포트를 골라 쓰라는 뜻이다
