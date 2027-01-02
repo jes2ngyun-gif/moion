@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 // 같은 모임에 요청이 겹칠 때의 순서를 정한다. 순서만 제어하고 HTTP 요청, 잠금, SQL은 실제 구현을 쓴다
-public abstract class EditingRaceTestSupport extends CartItemTestSupport {
+public abstract class EditingRaceTestSupport extends StoreRequestTestSupport {
 
     @MockitoSpyBean
     protected GatheringRepository gatheringRepository;
